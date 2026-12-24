@@ -295,7 +295,7 @@ func part(h,kind,p,rot):
 			b.panel = world.box(body,Vector3(0,1.09,0),Vector3(0.8,0.32,0.56),"ffbf33")
 		"Spring trap": world.box(body,Vector3(0,0.1,0),Vector3(1.4,0.15,1.4),"d99129")
 		"Alarm","Turret":
-			if kind=="Alarm" and warning_clip!=null:
+			if kind=="Alarm" and warning_clip!=null and DisplayServer.get_name()!="headless":
 				b.speaker=AudioStreamPlayer3D.new()
 				b.speaker.stream=warning_clip
 				b.speaker.unit_size=6
@@ -814,6 +814,7 @@ func _physics_process(dt):
 	if rules.left<=dt:
 		rules.left=0
 		state="end"
+		stop_alarms()
 		Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 		preview.visible=false
 		return
@@ -861,7 +862,14 @@ func fortify(a,h):
 		if wood_stack.count==0: a.bag.erase(wood_stack)
 		return
 
+func stop_alarms():
+	for b in pieces:
+		if b.has("speaker") and is_instance_valid(b.speaker):
+			b.speaker.stop()
+			b.speaker.stream=null
+
 func _exit_tree():
+	stop_alarms()
 	for h in rules.homes+posts:
 		h.door=null
 		h.display=null
