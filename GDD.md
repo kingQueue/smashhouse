@@ -28,7 +28,7 @@ With 20 seconds left, Rowan has $900 on display, including a $400 golden duck. K
 
 ## 2. The wilderness and its valuables
 
-Generate a fresh 500 × 500 m Pacific Northwest wilderness with noise-based mountains, forests, rivers, large lakes, underground cave networks and abandoned cabins. Players can dig and deform terrain. They can walk, sprint, crouch, jump, swim and dive. Use a third-person camera during ordinary play.
+Generate a fresh 500 × 500 m Pacific Northwest wilderness with noise-based mountains, forests, rivers, large lakes, underground cave networks and abandoned cabins. Players can dig and deform terrain. They can walk, sprint, crouch and jump. In water, hold Space to swim forward and rise or release it to sink. Use a third-person camera during ordinary play.
 
 Treasure sources include abandoned cabins, caves, underwater sites, world events and rival homes. Loot includes jewelry, diamonds, precious metals, rare collectibles, artwork, sculptures, antiques and absurd luxury items such as golden toilets. Each valuable has a monetary value. Live rankings use money, regardless of item count.
 
@@ -47,7 +47,7 @@ Event timing, frequency, warning cues and damage are tuning variables. Test for 
 
 **Ownership.** Placing a foundation claims surrounding land. Players may own multiple properties and build anywhere outside opposing claims. Rivals cannot build inside another player's territory. They can enter, steal and destroy. A player who loses every home can claim an abandoned cabin or continue without a home.
 
-**Construction.** Enter a dedicated building mode with a freely movable overhead camera. Snap together foundations, floors, walls, roofs, windows, doors, stairs, ladders, balconies, trapdoors, secret passages, fences, gates, bridges and elevated platforms. Freely position furniture, decorations, hidden storage and defenses. Support wooden cabins, stone cottages, reinforced metal bunkers and treehouses.
+**Construction.** Use the third-person camera while walking and placing pieces. Select thumbnails in Wood, Stone, Brick, Traps or Decorations. Clip bridges at the shore and snap walls onto either side. F removes a highlighted piece built by the player. Snap together foundations, floors, walls, roofs, windows, doors, stairs, ladders, balconies, trapdoors, secret passages, fences, gates, bridges and elevated platforms. Freely position furniture, decorations, hidden storage and defenses. Support wooden cabins, stone cottages, reinforced metal bunkers and treehouses.
 
 **Destruction.** Damage occurs at the impact location. Component health and structural connections determine what breaks. Unsupported sections fall under gravity and can trigger further failures. Physical debris makes damage visible. A destroyed home releases its valuables onto the ground for anyone to collect.
 
@@ -88,7 +88,7 @@ Event timing, frequency, warning cues and damage are tuning variables. Test for 
 | Multiple properties | Each starter cabin begins claimed. Sum deposits across all active homes. Reveal every active home in the final minute. Respawn at the last home used for a deposit, falling back to the most recently claimed surviving home. | Owning a second house creates an escape route and another place to defend. |
 | Claim loss | Use a fixed radius around the first foundation of each property. Reject overlapping claims. Release the claim when its last foundation falls. An abandoned cabin can be claimed by an interaction at its foundation. | A broken wall leaves ownership intact. A demolished base cannot lock up the land. |
 | Partial breaches | An intact display or container keeps scoring after a wall or roof breaks. Destroyed storage drops its items immediately. Losing the last foundation drops all remaining deposits once. | A single hole in a wall cannot erase an entire collection. |
-| Knockout and inventory | Keep items that nobody took. A successful revive cancels respawn. Resources stack by type. Each tool and valuable takes one slot. A full inventory leaves the attempted pickup in place. | Makes the five-second looting window meaningful and prevents duplicate items. |
+| Knockout and inventory | Keep items that nobody took. A successful revive cancels respawn. Resources stack by type. The four permanent tools and 20 inventory slots occupy the bottom bar. Scrolling equips the highlighted item and E uses it. Each valuable takes one slot. A full inventory leaves the attempted pickup in place. | Makes the five-second looting window meaningful and prevents duplicate items. |
 | Alarm counterplay | Disabling an alarm stops its sound and linked turret fire until the owner resets it. Independent physical traps remain armed. | Burglars gain a useful countermeasure while mechanical defenses retain value. |
 | Ties and buzzer | Share the win on equal wealth. Only deposits completed before the timer expires count. Freeze scores at expiry. | Preserves the 15-minute limit and avoids ambiguous last-second transfers. |
 

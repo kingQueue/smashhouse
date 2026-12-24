@@ -6,29 +6,34 @@ An offline, playable Godot 4.7 prototype. One human and one to three computer ri
 
 Extract the entire project. On Windows, Play.cmd uses the standard Godot 4.7 Windows download in your Downloads folder or godot.exe on PATH. Otherwise import project.godot in Godot 4.7 and press F5. The Godot binary is not bundled. Choose the number of AI rivals with 1–3, then press Enter.
 
-Explore for a collectible and pick it up with E. Initial finds are at least 26 meters apart and at least 19 meters from a home. Face your teal door and use E to open it. Step inside and press E beside the chest to deposit. Only stored valuables count. Look for your flag and the little house icons on the minimap. During the last minute, rivals' homes appear in red. If you lose your last home, use E at an unclaimed cabin chest or build a foundation. Each new foundation includes a chest.
+Right-click a nearby collectible to pick it up. Face your teal door, right-click to open it, then right-click your chest to deposit. Only stored valuables count. Flags and house icons mark your homes. Rival locations appear in red during the last minute. Claim an empty cabin at its chest or build a new foundation.
 
 | Input | Action |
 | --- | --- |
-| WASD, mouse, Shift, Space | Move, look, sprint at 10.4 m/s, jump |
-| Ctrl, F | Sneak or dive, draw or stow the handheld flashlight |
-| E | Interact, vault window, loot, steal, disable sensor, claim or deposit |
-| A / D then E | Align the lockpick with the gold arc, then open |
-| Left click, sprint + click | Punch or tackle |
-| Q | Hit the structure ahead or revive a nearby downed rival. If nothing is hit near a cabin, damage its foundation. |
-| T, G | Strike a nearby pine three times for eight timber, dig outside claims |
-| I | Open pack. Click a slot to drop it. |
-| B | Toggle overhead construction. WASD pans, 1–9 or wheel selects, R rotates, Page Up / Page Down changes floor, click places. |
-| Esc | Leave current mode or pause and see the controls |
-| Enter after results | Generate a fresh match |
+| Mouse wheel / 1–9 | Equip the next occupied slot or select a numbered slot. The bottom bar has four permanent tools and all 20 cargo slots. |
+| E | Use the selected tool. Chop with the axe, switch the flashlight on or off, dig with the shovel or strike with the hammer. Selected timber opens the workshop. Selected loot can be deposited by your display. |
+| Right-click | Pick up, open, vault, loot, disable an alarm, claim a cabin, deposit or board and exit a skiff. |
+| G | Drop the selected cargo item or stack. |
+| WASD, mouse, Shift, Ctrl | Move, look, sprint or sneak. |
+| Space | Jump on land. Hold in water to swim forward and rise. Release to sink. |
+| A / D then E | Align the lockpick with the gold arc and try the lock. |
+| Left click / sprint + click | Punch or tackle. |
+| Q | Revive a nearby unconscious rival or smash ahead. Without a target near a cabin, this strikes its foundation. |
+| B | Open the Workshop. Select a tab and a piece to start third-person placement. |
+| R / Page Up / Page Down | Rotate the preview or change floor. Look down to build closer. |
+| Left click / right-click while building | Place the piece or return to the catalog. Walk and aim normally. |
+| F | Approach and aim at a piece you placed. Orange indicates that F can remove it. Removing a foundation also removes its attached components. Removing a bridge segment takes its attached walls with it. |
+| Esc | Leave the current mode or pause and see controls. |
+| Enter after results | Start over in a fresh wilderness. |
 
 ## Building and islands
 
-* Start empty. Stand within 3 meters of a pine and tap T three times, waiting for each axe swing. The first two hits damage the tree. The third pays out eight timber.
-* Build on open land or over a support. Rival foundations have a 12-meter exclusion radius. Separate foundations require 7 meters of spacing. Press C with Foundation selected to choose cedar, brick, stone or pine. A foundation establishes a home and a scoring chest. A detached deck or bridge does not claim land.
-* For a second floor, scroll to Deck, press Page Up, center the preview above your foundation and click. This replaces the sloping roof. Add walls and a roof at that level. At ground level, place Stairs six meters from the center with the high end of the stairs facing the upper deck. Rotate with R. Floors are 3 meters tall.
-* The two blue rings on the moving map mark island lakes. Each starts with a skiff on its west bank. Use E to board, WASD to steer, then E near land to step ashore. Place a foundation on the flat middle of the island.
-* For a foot crossing, cycle the mouse wheel past Roof to Bridge. Rotate the long side toward the island. Start with one end touching level land. Extend in 6-meter sections, walking forward as you build. Four sections cost eight timber.
+* Equip the axe. Within three meters of a tree, tap E three times, allowing each swing to finish. A felled tree gives eight timber.
+* Wood, Stone and Brick select material finishes. All three currently cost timber. Traps include sensors, turrets and spring traps. Decorations include lanterns, fences, campfires, planters and signs.
+* Rival foundations have a 12-meter exclusion radius. Foundations need 7 meters of separation. A new foundation includes a scoring chest. Building a detached deck or bridge does not claim land.
+* For a second floor, choose Deck, press Page Up, aim above the foundation and click. This replaces the sloping roof. Add walls and a roof at that level. At ground level, place Stairs six meters from the center with the high end facing the upper deck. Floors are 3 meters tall.
+* Both lakes have an island and a skiff. Right-click to board, steer with WASD and right-click near land to step ashore.
+* Choose Bridge and point the long side toward the island. Place the first piece across the shore, then extend it from the end. Pieces shorten at the waterline. Choose Wall and aim near either long edge to snap a matching wall to a bridge section.
 * Sensors sound until disabled. Turrets can also defend at close range. Carrying loot leaves it vulnerable during a five-second knockout.
 
 ## Development
@@ -45,8 +50,12 @@ Run from the project root with the Godot 4.7 executable on PATH.
 godot --headless --fixed-fps 60 --script tests/unit.gd
 godot --headless --fixed-fps 60 --script tests/interactions.gd
 godot --headless --fixed-fps 60 --script tests/valley.gd
+godot --headless --fixed-fps 60 --script tests/workshop.gd
 godot --headless --fixed-fps 60 --script tests/match.gd
 godot --headless --fixed-fps 60 --script tests/full.gd
 ```
 
 The full simulation advances the complete 900-second match at fixed time steps with a stationary human and three active bots. Its runtime measures headless simulation throughput, not graphics performance. The short match test separately exercises score transfers, foundation loss and respawn. The workflow in .github/workflows checks errors and pass markers on Linux.
+
+
+The workshop test checks tool switching, swimming, the third-person camera, both shore cuts, a physical crossing, wall attachment and removal permissions. To regenerate the thumbnail sheet with a graphical Godot session run godot --script art/thumbnails.gd from the project root. The forest and animal models use original procedural geometry inspired by the supplied forest image and the [animal reference](https://www.cgtrader.com/free-3d-models/animal/other/free-pack-lowpoly-animal).

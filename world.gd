@@ -120,23 +120,24 @@ func forest():
 		if p.distance_to(Vector3(5,0,-36))<18: continue
 		if absf(p.z)<2 and p.x>30: continue
 		trees.append([p,randf_range(0.55,1.55),0])
-	for layer in 4:
-		var mesh = CylinderMesh.new()
-		mesh.radial_segments = 14
-		mesh.top_radius = 0.16 if layer==0 else 0.04
-		mesh.bottom_radius = [0.28,2.1,1.68,1.16][layer]
-		mesh.height = [4.5,4.1,3.7,3.5][layer]
-		mesh.material = wind(["573e30","183e35","205340","34684b"][layer],layer)
-		var batch = MultiMeshInstance3D.new()
-		batch.multimesh = MultiMesh.new()
-		batch.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		batch.multimesh.mesh = mesh
-		batch.multimesh.instance_count = trees.size()
+	tree_slots.resize(trees.size())
+	for variant in 6:
+		var ids=[]
 		for i in trees.size():
-			var s = trees[i][1]
-			batch.multimesh.set_instance_transform(i,Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*s), trees[i][0]+Vector3.UP*[1.6,3,4.6,6.2][layer]*s))
-		tree_batches.append(batch)
+			if i%6==variant: ids.append(i)
+		var batch=MultiMeshInstance3D.new()
+		var mm=MultiMesh.new()
+		mm.transform_format=MultiMesh.TRANSFORM_3D
+		mm.mesh=tree_mesh(variant)
+		mm.instance_count=ids.size()
+		for j in ids.size():
+			var i=ids[j]
+			tree_slots[i]=[variant,j]
+			var scale_factor=trees[i][1]
+			mm.set_instance_transform(j,Transform3D(Basis(Vector3.UP,i*1.77).scaled(Vector3.ONE*scale_factor),trees[i][0]))
+		batch.multimesh=mm
 		add_child(batch)
+		tree_batches.append(batch)
 
 func generate():
 	noise.seed = randi()
@@ -194,9 +195,14 @@ void fragment(){ALBEDO=tint; ROUGHNESS=0.89;}"""
 	return mat
 
 func fell(i):
-	for batch in tree_batches:
-		batch.multimesh.set_instance_transform(i,Transform3D(Basis.IDENTITY,Vector3.DOWN*150))
+	var slot=tree_slots[i]
+	tree_batches[slot[0]].multimesh.set_instance_transform(slot[1],Transform3D(Basis.IDENTITY,Vector3.DOWN*150))
 	trees[i][2]=3
+	var stump=Node3D.new()
+	add_child(stump)
+	stump.position=trees[i][0]
+	beam(stump,Vector3.ZERO,Vector3.UP*0.45,0.37,"67422b")
+	beam(stump,Vector3.UP*0.44,Vector3.UP*0.47,0.25,"e0ac6c")
 
 func ball(parent,p,size,color):
 	var obj=MeshInstance3D.new()
@@ -211,8 +217,8 @@ func ball(parent,p,size,color):
 
 func rock_mesh():
 	var sphere=SphereMesh.new()
-	sphere.radial_segments=24
-	sphere.rings=14
+	sphere.radial_segments=10
+	sphere.rings=6
 	var a=sphere.get_mesh_arrays()
 	var v=a[Mesh.ARRAY_VERTEX]
 	var offset=randf()*80
@@ -225,7 +231,9 @@ func rock_mesh():
 	var mesh=ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a)
 	var st=SurfaceTool.new()
-	st.create_from(mesh,0)
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var triangles=mesh.get_faces()
+	for vtx in triangles: st.add_vertex(vtx)
 	st.generate_normals()
 	return st.commit()
 
@@ -282,24 +290,47 @@ func animal(kind,p):
 	root.position=p
 	var limbs=[]
 	if kind==0:
-		for sign_x in [-1,1]:
-			limbs.append(ball(root,Vector3(0.105*sign_x,0,0),Vector3(0.24,0.028,0.3),"ff9d3c"))
-		ball(root,Vector3.ZERO,Vector3(0.045,0.045,0.26),"412a22")
+		for side in [-1,1]:
+			limbs.append(facet(root,Vector3(0.105*side,0,0),Vector3(0.25,0.035,0.31),"ed8c30"))
+		facet(root,Vector3.ZERO,Vector3(0.046,0.05,0.25),"362723")
 	else:
 		var deer=kind==2
-		var fur="aa6739" if deer else "a49985"
-		if not deer: root.scale=Vector3.ONE*0.41
-		ball(root,Vector3(0,0.93,0),Vector3(0.64,0.72,1.38),fur)
-		ball(root,Vector3(0,1.24,-0.58),Vector3(0.43,0.85,0.41),fur).rotation.x=-0.42
-		ball(root,Vector3(0,1.64,-0.8),Vector3(0.46,0.45,0.63),fur)
-		ball(root,Vector3(0,1.56,-1.12),Vector3(0.21,0.16,0.12),"33272a")
-		ball(root,Vector3(0,1,0.68),Vector3.ONE*0.24,"f8eed9")
+		var fur="a66034" if deer else "a89982"
+		var cream="f7dec0"
+		if not deer: root.scale=Vector3.ONE*0.53
+		var y=1.17 if deer else 0.53
+		var head=Vector3(0,y+0.85,-0.95) if deer else Vector3(0,0.91,-0.47)
+		facet(root,Vector3(0,y,0),Vector3(0.77,0.84,1.84) if deer else Vector3(0.85,0.8,1.22),fur)
+		facet(root,Vector3(0,y-0.17,-0.27),Vector3(0.62,0.57,1.02),cream)
+		if deer:
+			facet(root,Vector3(0,1.58,-0.72),Vector3(0.49,1.17,0.55),fur).rotation.x=-0.39
+			facet(root,Vector3(0,1.54,-0.93),Vector3(0.31,0.68,0.17),cream).rotation.x=-0.39
+		facet(root,head,Vector3(0.56,0.55,0.67),fur)
+		facet(root,head+Vector3(0,-0.09,-0.27),Vector3(0.34,0.29,0.44),cream)
+		facet(root,head+Vector3(0,-0.05,-0.48),Vector3(0.21,0.14,0.13),"35272b")
+		facet(root,Vector3(0,y+0.01,0.85 if deer else 0.57),Vector3.ONE*0.3,cream)
 		for side in [-1,1]:
-			ball(root,Vector3(side*0.19,1.71,-0.9),Vector3.ONE*0.087,"252222")
-			ball(root,Vector3(side*0.18,1.95,-0.7),Vector3(0.14,0.39 if deer else 0.8,0.16),fur).rotation.z=-side*0.43
+			facet(root,head+Vector3(side*0.212,0.04,-0.17),Vector3.ONE*0.095,"271916")
+			var ear=head+Vector3(0.23*side,0.28 if deer else 0.49,0.06)
+			facet(root,ear,Vector3(0.2,0.46 if deer else 0.91,0.15),fur).rotation.z=-side*(0.93 if deer else 0.24)
+			facet(root,ear-Vector3.BACK*0.06,Vector3(0.11,0.31 if deer else 0.72,0.07),"df9d78").rotation.z=-side*(0.93 if deer else 0.24)
+			if deer:
+				var branch=head+Vector3(side*0.38,0.63,0.12)
+				beam(root,head+Vector3(side*0.09,0.14,0),branch,0.049,"60402a")
+				for j in 3:
+					var start=branch+Vector3(side*0.095*j,0.11*j,0.09*j)
+					beam(root,start,start+Vector3(0,0.23,-0.12),0.032,"65462c")
+					beam(root,start,start+Vector3(0.1*side,0.13,0.1),0.04,"65462c")
+				for j in 4: facet(root,Vector3(side*0.336,1.28,0.15*j),Vector3.ONE*0.085,cream)
 			for end in [-1,1]:
-				limbs.append(ball(root,Vector3(side*0.19,0.45,end*0.42),Vector3(0.14,0.96,0.18),fur))
-				ball(root,Vector3(side*0.19,0.09,end*0.42),Vector3(0.16,0.19,0.22),"42372e")
+				var leg=Node3D.new()
+				root.add_child(leg)
+				leg.position=Vector3(0.19*side,y,end*(0.5 if deer else 0.3))
+				limbs.append(leg)
+				var knee=Vector3(0,-y*0.54,0.12*end)
+				beam(leg,Vector3.ZERO,knee,0.14 if deer else 0.18,fur)
+				beam(leg,knee,Vector3(0,-y+0.06,0),0.075 if deer else 0.11,fur)
+				facet(leg,Vector3(0,-y+0.07,-0.05),Vector3(0.17,0.16,0.26),"392a25" if deer else cream)
 	wildlife.append({"node":root,"kind":kind,"start":p,"limbs":limbs,"phase":randf()*TAU})
 
 func animate_wildlife(t):
@@ -341,6 +372,19 @@ func landscape():
 		stone(p+Vector3.UP*s*0.11,Vector3(s,s*0.78,s*0.89))
 	stone(Vector3(-32,0.36,24),Vector3(3.8,2.6,3.1))
 	meadow()
+	for spot in [Vector3(-36,0,12),Vector3(11,0,41),Vector3(-58,0,-39),Vector3(86,0,-44)]:
+		var base=StaticBody3D.new()
+		add_child(base)
+		base.position=spot
+		decorate(base,"Campfire")
+		for i in 3:
+			var p=Vector3(0,0.19,1.84+i*0.32)
+			beam(base,p-Vector3.RIGHT*1.13,p+Vector3.RIGHT*1.1,0.21,"7d492d")
+			beam(base,p+Vector3.RIGHT*1.1,p+Vector3.RIGHT*1.12,0.16,"e8b568")
+		for i in 5:
+			var p=Vector3(-2.2+0.31*i,0,0.93+0.42*sin(i*3.1))
+			beam(base,p,p+Vector3.UP*0.21,0.045,"f0dcb8")
+			facet(base,p+Vector3.UP*0.21,Vector3(0.2,0.16,0.2),"be3b2b")
 	for center in LAKES: skiff(Vector3(center.x-29,WATER,center.y))
 	for i in 16:
 		var p=at(randf_range(-112,112),randf_range(-112,112))
@@ -424,3 +468,198 @@ func extension(parent,style):
 	box(parent,Vector3(-1.8,0.32,-7.5),Vector3(1.86,0.65,2.8),"8c6242",true)
 	box(parent,Vector3(-1.8,0.74,-7.5),Vector3(1.9,0.18,2.83),"567974")
 	box(parent,Vector3(-1.8,0.91,-8.41),Vector3(1.37,0.17,0.66),"e7ddbf")
+
+# Sample the same triangular surface used by terrain() and physics.
+func shore_height(p):
+	var x=floorf(p.x/2)*2
+	var z=floorf(p.z/2)*2
+	var u=(p.x-x)/2
+	var v=(p.z-z)/2
+	var a=height(x+2,z)
+	var b=height(x,z+2)
+	if u+v<=1: return height(x,z)*(1-u-v)+u*a+v*b
+	return height(x+2,z+2)*(u+v-1)+(1-v)*a+(1-u)*b
+
+func beam(parent,a,b,r,color):
+	var n=MeshInstance3D.new()
+	var mesh=CylinderMesh.new()
+	mesh.radial_segments=6
+	mesh.top_radius=r*0.86
+	mesh.bottom_radius=r
+	mesh.height=a.distance_to(b)
+	n.mesh=mesh
+	n.material_override=paint(color)
+	parent.add_child(n)
+	n.position=(a+b)*0.5
+	n.quaternion=Quaternion(Vector3.UP,(b-a).normalized())
+	return n
+
+func bridge(body,length,surface,trim,style):
+	var count=maxi(1,ceili(length/0.5))
+	var step=length/count
+	var axis=body.basis.z
+	var ends=[]
+	for side in [-1,1]:
+		var edge=body.position+side*axis*length/2
+		ends.append(shore_height(edge+axis*side*0.04)>=WATER)
+	for i in count:
+		var z=(i+0.5)*step-length/2
+		var a=deck_height(z-step/2,length,ends)
+		var b=deck_height(z+step/2,length,ends)
+		var plank=box(body,Vector3(0,(a+b)/2-0.09,z),Vector3(2.6,0.18,sqrt(step*step+(b-a)*(b-a))*0.987),surface)
+		plank.rotation.x=-atan((b-a)/step)
+		var collider_piece=CollisionShape3D.new()
+		collider_piece.shape=BoxShape3D.new()
+		collider_piece.shape.size=Vector3(2.6,0.18,sqrt(step*step+(b-a)*(b-a))+0.025)
+		body.add_child(collider_piece)
+		collider_piece.transform=plank.transform
+		if style!=0: box(body,Vector3(0,(a+b)/2-0.11,z),Vector3(2.62,0.1,step),trim)
+	for x in [-1.21,1.21]:
+		var half=maxf(0.03,length/2-0.11)
+		for z in [-half,half]:
+			var y=deck_height(z,length,ends)
+			box(body,Vector3(x,y-0.24,z),Vector3(0.16,2.14,0.15),trim)
+			box(body,Vector3(x,y+0.71,z),Vector3(0.175,0.09,0.16),"d6aa68")
+		var prior=Vector3(x,deck_height(-half,length,ends)+0.7,-half)
+		for i in range(1,9):
+			var t=i/8.0
+			var z=lerpf(-half,half,t)
+			var point=Vector3(x,deck_height(z,length,ends)+0.7-sin(PI*t)*0.23,z)
+			beam(body,prior,point,0.023,"c49860")
+			prior=point
+
+func deck_height(z,length,ends):
+	var dist=minf(z+length/2 if ends[0] else 3.0,length/2-z if ends[1] else 3.0)
+	return lerpf(WATER+0.045,0.075,clampf(dist/1.7,0,1))
+
+func parapet(body,length,surface,trim,style):
+	var rows=8 if style==1 else 5
+	box(body,Vector3(0,0.77,0),Vector3(length,2.4,0.17),trim,true)
+	for i in rows:
+		box(body,Vector3(0,0.2+i*1.92/rows,0),Vector3(length,1.8/rows,0.2),surface)
+	for side in [-1,1]: box(body,Vector3(side*(length/2-0.08),0.95,0),Vector3(0.15,2.4,0.27),trim)
+	box(body,Vector3(0,2.07,0),Vector3(length,0.14,0.3),trim)
+
+func decorate(body,kind):
+	var brown="724629"
+	match kind:
+		"Lantern":
+			box(body,Vector3(0,1.37,0),Vector3(0.18,2.74,0.18),brown,true)
+			box(body,Vector3(0.45,2.66,0),Vector3(1.36,0.16,0.19),brown)
+			beam(body,Vector3(0,2.1,0),Vector3(0.49,2.6,0),0.07,brown)
+			beam(body,Vector3(0.9,2.6,0),Vector3(0.9,2.27,0),0.036,"302b27")
+			box(body,Vector3(0.9,2.04,0),Vector3(0.31,0.46,0.31),"ffda78")
+			for y in [1.79,2.29]: box(body,Vector3(0.9,y,0),Vector3(0.43,0.09,0.43),"403730")
+			warm_light(body,Vector3(0.9,2.02,0))
+		"Fence":
+			for x in [-1.42,1.42]: box(body,Vector3(x,0.72,0),Vector3(0.2,1.44,0.2),brown,true)
+			for y in [0.42,1.05]: box(body,Vector3(0,y,0),Vector3(2.9,0.18,0.13),"a76a3b",true)
+		"Campfire":
+			for i in 9:
+				var p=Vector3(0.63,0.12,0).rotated(Vector3.UP,i*TAU/9)
+				facet(body,p,Vector3(0.41,0.34,0.43),"80776d")
+			for i in 5:
+				var p=Vector3(0.25,0.4,0).rotated(Vector3.UP,i*TAU/5)
+				facet(body,p,Vector3(0.34,0.8+i*0.07,0.34),"ffb032" if i%2 else "f26b29")
+				beam(body,Vector3(p.x*2,0.19,p.z*2),Vector3.UP*0.68,0.1,brown)
+			warm_light(body,Vector3.UP*0.77)
+		"Planter":
+			box(body,Vector3.UP*0.24,Vector3(1.48,0.48,0.63),brown,true)
+			box(body,Vector3.UP*0.46,Vector3(1.56,0.09,0.68),"c39159")
+			for i in 7:
+				var p=Vector3(i*0.19-0.57,0.75+0.14*sin(i*2),0.1*cos(i))
+				beam(body,p,p-Vector3.UP*0.4,0.028,"43734d")
+				facet(body,p,Vector3.ONE*0.25,["ffc156","ff9179","f8eace"][i%3])
+		"Sign":
+			box(body,Vector3.UP*0.77,Vector3(0.19,1.54,0.19),brown,true)
+			box(body,Vector3.UP*1.26,Vector3(1.6,0.59,0.23),"b77b45")
+			box(body,Vector3(0,1.26,0),Vector3(0.92,0.085,0.25),"fff0c8")
+			for s in [-1,1]:
+				box(body,Vector3(0.34,1.26+s*0.1,0),Vector3(0.36,0.085,0.25),"fff0c8").rotation.z=-s*0.68
+
+func warm_light(body,p):
+	var light=OmniLight3D.new()
+	body.add_child(light)
+	light.position=p
+	light.light_color=Color("ffbd60")
+	light.omni_range=5
+	light.light_energy=1.5
+
+var tree_slots=[]
+var facets
+func facet(parent,p,size,color):
+	if facets==null:
+		var mesh=SphereMesh.new()
+		mesh.radial_segments=8
+		mesh.rings=4
+		var st=SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for vtx in mesh.get_faces(): st.add_vertex(vtx)
+		st.generate_normals()
+		facets=st.commit()
+	var n=MeshInstance3D.new()
+	n.mesh=facets
+	parent.add_child(n)
+	n.position=p
+	n.scale=size
+	n.material_override=paint(color)
+	return n
+
+func triangle(st,a,b,c,tint):
+	st.set_color(tint)
+	for p in [a,b,c]: st.add_vertex(p)
+
+func rings(st,centers,radii,color,segments=8,notches=false):
+	var prev=[]
+	for i in centers.size():
+		var ring=[]
+		for j in segments:
+			var phase=TAU*j/segments
+			var radius=radii[i]*(1.0+0.09*sin(phase*3+i))
+			var v=Vector3(cos(phase)*radius,0,sin(phase)*radius)
+			if notches and i==1 and j%4==0: v.y+=0.33; v*=0.8
+			ring.append(centers[i]+v)
+		if i>0:
+			for j in segments:
+				var k=(j+1)%segments
+				var tint=Color(color).darkened(0.04*(j%3))
+				triangle(st,prev[j],prev[k],ring[j],tint)
+				triangle(st,prev[k],ring[k],ring[j],tint)
+		prev=ring
+
+func tree_mesh(variant):
+	var st=SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var bark="684128"
+	rings(st,[Vector3.DOWN*0.4,Vector3.UP*0.5,Vector3(0.12,2.1,0),Vector3(-0.12,4.35,0)],[0.55,0.35,0.27,0.13],bark)
+	if variant in [0,2,4]:
+		for j in 5:
+			var y=1.2+1.03*j
+			var width=2.18-j*0.32
+			var tint=["265b48","306f56","39825f","52986b","6ba873"][j]
+			rings(st,[Vector3.UP*y,Vector3.UP*(y+0.1),Vector3.UP*(y+0.97),Vector3.UP*(y+2.4)],[0.12,width,width*0.55,0.001],tint,12,true)
+	else:
+		for j in 5:
+			var dir=Vector3.RIGHT.rotated(Vector3.UP,j*2.38)
+			var stem=Vector3.UP*(1.8+j*0.4)
+			var end=stem+dir*(1.68-j*0.27)+Vector3.UP*(1.6+j*0.24)
+			rings(st,[stem,stem+dir*1.04+Vector3.UP*0.45,end],[0.21,0.16,0.075],bark,6)
+			var half=1.72 if variant==3 else 1.33
+			var w=1.05 if variant==3 else 1.56
+			var tint=["90ae41","b0bf50","799a34","a3b340","c0c957"][j]
+			if variant==5: tint=["ba5036","db7548","c36141","d98949","eca45a"][j]
+			rings(st,[end-Vector3.UP*0.9,end-Vector3.UP*0.48,end+Vector3.UP*0.42,end+Vector3.UP*half,end+Vector3.UP*(half+0.42)],[0.02,w*0.73,w,w*0.72,0.01],tint)
+	st.generate_normals()
+	var mesh=st.commit()
+	var mat=ShaderMaterial.new()
+	var shader=Shader.new()
+	shader.code="""shader_type spatial;
+render_mode cull_disabled;
+void vertex(){
+	vec3 p=MODEL_MATRIX[3].xyz;
+	VERTEX.x += sin(TIME*1.13+p.x*0.27+p.z)*pow(max(VERTEX.y,0.0),2.0)*0.003;
+}
+void fragment(){ALBEDO=COLOR.rgb;ROUGHNESS=0.93;}"""
+	mat.shader=shader
+	mesh.surface_set_material(0,mat)
+	return mesh

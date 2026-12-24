@@ -1,6 +1,13 @@
 extends Control
 
 var game
+var atlas
+
+func _ready():
+	var img=Image.load_from_file("res://art/catalog.png")
+	if img!=null:
+		img.generate_mipmaps()
+		atlas=ImageTexture.create_from_image(img)
 const INK = Color("102429ed")
 const GOLD = Color("ffcd63")
 const WHITE = Color("f9f5e6")
@@ -71,19 +78,27 @@ func _draw():
 	var cash=0
 	for item in a.bag: cash+=item.value
 	var stack=g.supply(a)
-	panel(25,639,426,58)
-	label("HP %d/3    Pack %d/20    $%d    Wood %d"%[a.hp,a.bag.size(),cash,stack.count if stack!=null else 0],44,675,18)
-	panel(893,639,360,58)
-	label("B  Build    I  Pack    F  Light    ESC  Help",913,675,17)
-	if g.state=="play":
-		draw_circle(Vector2(640,360),2,WHITE)
-		if g.prompt:
-			panel(446,534,388,42)
-			label(g.prompt,446,562,17,WHITE,388)
-	if g.state=="build":
-		panel(246,565,788,65)
-		if g.selection==0: label("C   Change finish     /     "+g.FINISH_NAMES[g.finish_index],246,624,14,TEAL,788)
-		label("%d   %s    /    %d timber      •      Wheel   Select    R   Turn    PgUp/Dn   Floor %d"%[g.selection+1,g.BUILD[g.selection],g.COST[g.selection],g.level],246,604,18,GOLD,788)
+	if g.state=="catalog":
+		catalog()
+		return
+	hotbar(g,cash)
+	if g.state in ["play","build"]:
+		draw_circle(Vector2(640,360),3,WHITE)
+		if g.removable!=null:
+			panel(512,395,256,36)
+			label("F   Remove "+g.removable.kind,512,419,16,GOLD,256)
+		if g.state=="play":
+			if g.prompt:
+				panel(423,522,434,37)
+				label(g.prompt,423,547,16,WHITE,434)
+			elif a.body.position.y<g.world.WATER:
+				panel(410,522,460,37)
+				label("Hold Space to swim forward. Release to sink.",410,547,16,TEAL,460)
+		else:
+			panel(254,510,772,52)
+			var valid=g.can_place()
+			label("%s   /   %s     %d timber     Floor %d     %s"%[g.TABS[g.tab],g.BUILD[g.selection],g.COST[g.selection],g.level,"Click to build" if valid else "Cannot place here"],254,532,16,TEAL if valid else GOLD,772)
+			label("R   Rotate      PgUp / PgDn   Floor      RMB   Catalog      Esc   Exit",254,552,14,WHITE,772)
 	if g.state=="pick":
 		panel(441,181,398,355)
 		var c=Vector2(640,340)
@@ -97,25 +112,101 @@ func _draw():
 	if a.down>0:
 		panel(472,319,336,70)
 		label("Down   /   %.1f s"%a.down,472,365,25,GOLD,336)
-	if g.state=="pack":
-		panel(224,102,832,492)
-		label("BACKPACK     /     %d OF 20"%a.bag.size(),260,159,22,GOLD)
-		for i in 20:
-			var x=255+(i%5)*154
-			var y=190+floori(i/5.0)*83
-			draw_rect(Rect2(x,y,147,76),Color("274049"))
-			if i<a.bag.size():
-				var item=a.bag[i]
-				label(item.title,x,y+30,16,WHITE,147)
-				label("$%d"%item.value if item.value else "x%d"%item.count,x,y+56,15,TEAL,147)
-		label("Click an item to drop it.   I   Close pack",260,559,18)
 	if g.state=="pause":
 		panel(315,100,650,520)
 		label("FIELD GUIDE",361,165,34,GOLD)
-		var lines=["WASD    Move       Shift    Sprint       Space    Jump","Ctrl    Sneak / dive       Mouse    Look       F    Light","E    Pick up, open, vault, claim, steal or deposit","Left click    Punch       Sprint + click    Tackle","Q    Smash ahead / hit foundation / revive nearby","T x3    Chop pine       G    Dig       B    Build mode","Build    Wheel selects, PgUp/Dn floor, R rotate, click","Home icons show your claims. E boards a skiff.","ESC    Resume"]
+		var lines=["WASD    Move       Shift    Sprint       Space    Jump","Water    Hold Space to swim forward, release to sink","Mouse wheel    Equip item       E    Use selected tool","Right-click    Interact, pick up, deposit, board or exit","Left click    Punch       Sprint + click    Tackle","G    Drop selected loot       Q    Smash or revive","B    Build catalog       R    Rotate       Click    Place","F    Remove highlighted piece       PgUp/Dn    Floor","ESC    Resume"]
 		for i in lines.size(): label(lines[i],361,219+42*i,18,TEAL if i==8 else WHITE)
 	if g.state=="end":
 		panel(300,218,680,268)
 		label("FINAL HOUSE WEALTH",300,281,20,TEAL,680)
 		label(g.rules.winners(),300,353,38,GOLD,680)
 		label("ENTER    /    New wilderness",300,440,21,WHITE,680)
+
+func rounded(rect,color,radius=10):
+	var style=StyleBoxFlat.new()
+	style.bg_color=color
+	style.set_corner_radius_all(radius)
+	draw_style_box(style,rect)
+
+func thumb(row,col,rect):
+	if atlas!=null and col>=0:
+		draw_texture_rect_region(atlas,rect,Rect2(col*192,row*144,192,144))
+
+func hotbar(g,cash):
+	rounded(Rect2(28,580,1224,118),Color("102429ef"),16)
+	label("HP  %d / 3"%g.me.hp,48,609,16,TEAL)
+	label("CARRIED   $%d"%cash,160,609,16,GOLD)
+	var verb="Use"
+	match g.slot:
+		0: verb="Chop"
+		1: verb="Switch off" if g.lamp.visible else "Switch on"
+		2: verb="Dig"
+		3: verb="Smash"
+		_: verb="Build" if g.selected_name=="Timber" else "Deposit"
+	label(g.selected_name+"    /    E   "+verb,408,609,18,WHITE,464)
+	label("Wheel   Equip      B   Build      Esc   Help",910,609,15,TEAL)
+	for i in 24:
+		var x=44+49*i+(14 if i>=4 else 0)
+		var active=i==g.slot
+		rounded(Rect2(x,625,45,59),GOLD if active else Color("243b3d"),7)
+		if active: rounded(Rect2(x+2,627,41,55),Color("594936"),6)
+		if i<4:
+			thumb(5,i,Rect2(x,640,45,35))
+		elif i-4<g.me.bag.size():
+			var item=g.me.bag[i-4]
+			thumb(6,6 if not item.value else g.ITEMS.find(item.title),Rect2(x,636,45,34))
+			label(str(item.count) if not item.value else "$"+str(item.value),x,681,11,GOLD,45)
+		if i<9: label(i+1,x+6,639,10,TEAL)
+
+func card(i):
+	return Rect2(395+(i%3)*238,147+floori(i/3.0)*152,225,141)
+
+func catalog_click(p):
+	if Rect2(1051,77,47,44).has_point(p):
+		game.close_catalog()
+		return
+	for t in 5:
+		if Rect2(187,154+t*62,184,52).has_point(p):
+			game.tab=t
+			return
+	var ids=game.catalog_items()
+	for i in ids.size():
+		if card(i).has_point(p):
+			game.choose_piece(ids[i])
+			return
+
+func catalog():
+	var g=game
+	var stack=g.supply(g.me)
+	var amount=stack.count if stack!=null else 0
+	var mouse=get_local_mouse_position()
+	draw_rect(Rect2(Vector2.ZERO,size),Color("04121685"))
+	rounded(Rect2(158,54,964,612),Color("11272bf9"),22)
+	label("Workshop",191,109,32)
+	label("BUILD   /   "+g.TABS[g.tab].to_upper(),397,107,16,TEAL)
+	label("%d timber available"%amount,845,106,16,GOLD)
+	rounded(Rect2(1051,77,47,44),Color("284346"),10)
+	label("×",1051,108,25,WHITE,47)
+	draw_line(Vector2(188,131),Vector2(1090,131),Color("426060"))
+	for i in 5:
+		var r=Rect2(187,154+i*62,184,52)
+		var selected=i==g.tab
+		rounded(r,TEAL if selected else (Color("355255") if r.has_point(mouse) else Color("20393c")),9)
+		label(g.TABS[i],207,r.position.y+33,18,INK if selected else WHITE)
+	label("SELECT A PIECE",191,509,13,TEAL)
+	label("R   Rotate",191,538,15)
+	label("PgUp / Dn   Floor",191,565,15)
+	label("Click   Build",191,592,15)
+	var ids=g.catalog_items()
+	for i in ids.size():
+		var id=ids[i]
+		var rect=card(i)
+		var hover=rect.has_point(mouse)
+		var p=rect.position
+		if hover: rounded(rect.grow(2),GOLD)
+		rounded(rect,Color("385657") if hover else Color("254145"),12)
+		thumb(g.tab,i,Rect2(p.x+44,p.y+1,137,103))
+		label(g.BUILD[id],p.x+13,p.y+124,16)
+		label("%d wood"%g.COST[id],p.x+154,p.y+124,13,GOLD if amount>=g.COST[id] else Color("ffae8c"))
+	label("Your view stays in third person while placing.    •    Right-click to change pieces.",191,637,15,TEAL)

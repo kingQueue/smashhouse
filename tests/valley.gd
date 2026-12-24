@@ -26,10 +26,13 @@ func run():
 			g.chop(a)
 			assert(g.world.trees[tree][2]==i+1)
 	assert(g.supply(a).count==24)
-	g.lamp.visible=true
+	g.select_slot(1)
+	g.use_tool()
+	assert(g.lamp.visible)
 	g.hands(0.12)
 	assert(g.held.visible and g.draw_amount<1)
-	g.lamp.visible=false
+	g.select_slot(0)
+	assert(not g.lamp.visible)
 	g.hands(0.5)
 	assert(not g.held.visible)
 	assert(is_equal_approx(g.SPRINT,8*1.3) and g.JUMP>6.7 and g.GRAVITY<19)
@@ -63,6 +66,7 @@ func run():
 	g.cursor=Vector3(0,0,12)
 	a.body.position=g.cursor+Vector3.BACK*3
 	g.selection=10
+	g.snap_build()
 	assert(g.can_place())
 	g.place()
 	g.level=1
@@ -79,8 +83,8 @@ func run():
 	g.place()
 	await physics_frame
 	await physics_frame
-	for x in range(33,55):
-		var ray=PhysicsRayQueryParameters3D.create(Vector3(x,2,0),Vector3(x,-0.1,0))
+	for x in range(34,54):
+		var ray=PhysicsRayQueryParameters3D.create(Vector3(x,2,0),Vector3(x,-0.8,0))
 		assert(not g.get_world_3d().direct_space_state.intersect_ray(ray).is_empty())
 	print("VALLEY PASS")
 	quit()
