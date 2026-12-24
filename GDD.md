@@ -6,6 +6,10 @@ A third-person 3D physics party game for 2–4 competitors. Build homes in the w
 
 **First playable release** — One human plays a complete match against one to three strategic AI opponents. Online multiplayer follows. This document records nine rounds of design decisions, including the approved rules in section 6. Example values and test setups are illustrative.
 
+## Wilderness update
+
+Sprint at 10.4 m/s. Jump with an 8.5 m/s launch and 16.2 m/s² gravity. The flashlight draws into the hand. Start without timber and chop pines for construction materials. Homes have flags and owner map icons. Use a skiff or a bridge to reach buildable islands. Allow independent construction and multiple floors with a 12 m exclusion zone around rival foundations. The 12 m restriction supersedes the claim-only building rules below.
+
 ## 1. A match in fifteen minutes
 
 | Elapsed time | World rules | Player decisions |

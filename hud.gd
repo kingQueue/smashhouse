@@ -49,11 +49,22 @@ func _draw():
 	var center=Vector2(1150,127)
 	draw_circle(center,94,INK)
 	draw_circle(center,87,Color("324f42"))
-	draw_circle(center+Vector2(43,27),14,Color("4e8b9b"))
+	var origin=Vector2(a.body.position.x,a.body.position.z)
+	for lake in g.world.LAKES:
+		var point=center+(lake-origin)*0.54
+		if point.distance_to(center)<72:
+			draw_circle(point,16,Color("408da4"))
+			draw_circle(point,6,Color("678e49"))
 	for h in g.rules.homes:
 		if h.owner==0 or (left<=60 and h.owner>=0):
-			draw_rect(Rect2(center+Vector2(h.pos.x,h.pos.z)-Vector2.ONE*4,Vector2.ONE*8),GOLD if h.owner==0 else Color("ef6858"))
-	var pos=center+Vector2(a.body.position.x,a.body.position.z).limit_length(86)
+			var point=center+((Vector2(h.pos.x,h.pos.z)-origin)*0.54).limit_length(77)
+			if h.owner==0:
+				if point.distance_to(center)<14: point=center+Vector2(0,-16)
+				draw_rect(Rect2(point+Vector2(-6,-2),Vector2(12,10)),GOLD)
+				draw_colored_polygon(PackedVector2Array([point+Vector2(-9,-2),point+Vector2(0,-10),point+Vector2(9,-2)]),WHITE)
+				draw_rect(Rect2(point+Vector2(-2,2),Vector2(4,6)),INK)
+			else: draw_rect(Rect2(point-Vector2.ONE*4,Vector2.ONE*8),Color("ef6858"))
+	var pos=center
 	draw_circle(pos,4,WHITE)
 	draw_line(pos,pos+Vector2.UP.rotated(-g.yaw)*13,WHITE,2)
 	label("N",1144,35,14)
@@ -71,7 +82,8 @@ func _draw():
 			label(g.prompt,446,562,17,WHITE,388)
 	if g.state=="build":
 		panel(246,565,788,65)
-		label("%d   %s    /    %d timber      •      Wheel   Select     R   Rotate     Click   Place"%[g.selection+1,g.BUILD[g.selection],g.COST[g.selection]],246,604,18,GOLD,788)
+		if g.selection==0: label("C   Change finish     /     "+g.FINISH_NAMES[g.finish_index],246,624,14,TEAL,788)
+		label("%d   %s    /    %d timber      •      Wheel   Select    R   Turn    PgUp/Dn   Floor %d"%[g.selection+1,g.BUILD[g.selection],g.COST[g.selection],g.level],246,604,18,GOLD,788)
 	if g.state=="pick":
 		panel(441,181,398,355)
 		var c=Vector2(640,340)
@@ -100,7 +112,7 @@ func _draw():
 	if g.state=="pause":
 		panel(315,100,650,520)
 		label("FIELD GUIDE",361,165,34,GOLD)
-		var lines=["WASD    Move       Shift    Sprint       Space    Jump","Ctrl    Sneak / dive       Mouse    Look       F    Light","E    Pick up, open, vault, claim, steal or deposit","Left click    Punch       Sprint + click    Tackle","Q    Smash ahead / hit foundation / revive nearby","T    Harvest pine       G    Dig       B    Build mode","Build    WASD pan, wheel select, R rotate, click place","Gold squares mark homes. Deposit at your chest.","ESC    Resume"]
+		var lines=["WASD    Move       Shift    Sprint       Space    Jump","Ctrl    Sneak / dive       Mouse    Look       F    Light","E    Pick up, open, vault, claim, steal or deposit","Left click    Punch       Sprint + click    Tackle","Q    Smash ahead / hit foundation / revive nearby","T x3    Chop pine       G    Dig       B    Build mode","Build    Wheel selects, PgUp/Dn floor, R rotate, click","Home icons show your claims. E boards a skiff.","ESC    Resume"]
 		for i in lines.size(): label(lines[i],361,219+42*i,18,TEAL if i==8 else WHITE)
 	if g.state=="end":
 		panel(300,218,680,268)

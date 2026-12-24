@@ -40,6 +40,8 @@ func run():
 	p.body.position=h.pos+Vector3.BACK
 	g.cursor=h.pos+Vector3.RIGHT
 	assert(g.can_place())
+	assert(g.supply(p)==null)
+	p.bag.append(g.wood(8))
 	g.place()
 	assert(g.supply(p).count==6)
 	var thief=g.rules.players[1]
