@@ -41,9 +41,9 @@ func run():
 	g.cursor=h.pos+Vector3.RIGHT
 	assert(g.can_place())
 	assert(g.supply(p)==null)
-	p.bag.append(g.wood(8))
+	g.harvest("Metal",8)
 	g.place()
-	assert(g.supply(p).count==6)
+	assert(g.supply(p,"Metal").count==6)
 	var thief=g.rules.players[1]
 	thief.body.position=h.pos+Vector3.RIGHT*1.5
 	g.defenses(0.1)
@@ -53,8 +53,7 @@ func run():
 	g.camera_update()
 	g.state="play"
 	g.world.light(true)
-	g.world.pits.append(Vector2(10,10))
-	g.world.terrain()
-	assert(g.world.height(10,10)<-1.9)
+	assert(g.excavate(Vector2i(5,5),-3))
+	assert(g.world.earth.floor_at(Vector3(11,0,11))==-3)
 	print("INTERACTIONS PASS")
 	quit()

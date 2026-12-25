@@ -12,10 +12,8 @@ var hiker = JSON.parse_string(FileAccess.get_file_as_string("res://art/hiker.jso
 var daylight := DirectionalLight3D.new()
 var sky := Environment.new()
 var trees := []
-var ground_mesh := MeshInstance3D.new()
-var ground := StaticBody3D.new()
-var collider := CollisionShape3D.new()
-var pits := []
+var earth=preload("res://excavation.gd").new()
+var deposits=[]
 const WATER = -0.75
 
 func paint(hex: String) -> StandardMaterial3D:
@@ -77,36 +75,13 @@ func height(x: float, z: float) -> float:
 		var d=point.distance_to(center)
 		var irregular=sin(point.y*0.21+center.x)*minf(1,absf(point.y-center.y)/8)
 		water=maxf(water,smoothstep(10,15,d+irregular)*(1-smoothstep(26,32,d+2.3*irregular)))
-	var h = lerpf(hills,-4.5,water)
-	for pit in pits:
-		h -= 2*(1-smoothstep(0,3.8,point.distance_to(pit)))
-	return h
+	return lerpf(hills,-4.5,water)
+
+func submerged(p):
+	return p.y<WATER and shore_height(p)<WATER
 
 func at(x,z):
 	return Vector3(x,height(x,z),z)
-
-func terrain():
-	var st = SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for z in range(-250,251,2):
-		for x in range(-250,251,2):
-			var v = at(x,z)
-			var color = Color("617f4d").lerp(Color("416848"),clampf(0.5+noise.get_noise_2d(x*4,z*4),0,1))
-			if v.y < -0.1: color = Color("c3ab76")
-			if v.y > 17: color = Color("65716a")
-			if v.y > 49: color = Color("e5e8dc")
-			st.set_color(color)
-			st.add_vertex(v)
-	for z in 250:
-		for x in 250:
-			var i = z*251+x
-			for k in [0,1,251,1,252,251]: st.add_index(i+k)
-	st.generate_normals()
-	ground_mesh.mesh = st.commit()
-	var m = StandardMaterial3D.new()
-	m.vertex_color_use_as_albedo = true
-	ground_mesh.material_override = m
-	collider.shape = ground_mesh.mesh.create_trimesh_shape()
 
 func forest():
 	for p in [Vector3(-29,0,23),Vector3(-15,0,27),Vector3(16,0,29),Vector3(29,0,-22),Vector3(-15,0,-25)]:
@@ -142,13 +117,8 @@ func forest():
 func generate():
 	noise.seed = randi()
 	noise.frequency = 0.016
-	add_child(ground_mesh)
-	add_child(ground)
-	ground.add_child(collider)
-	terrain()
-	var water = box(self,Vector3(0,WATER-0.1,0),Vector3(500,0.2,500),"359ba3")
-	water.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	water.material_override.albedo_color = Color(0.12,0.56,0.65,0.65)
+	add_child(earth)
+	earth.initialize(self)
 	forest()
 	landscape()
 	var env = WorldEnvironment.new()
@@ -253,6 +223,12 @@ func stone(p,size,solid=true):
 		col.shape=SphereShape3D.new()
 		col.shape.radius=minf(size.x,size.z)*0.43
 		body.add_child(col)
+		var ore=deposits.size()%4==1
+		if ore:
+			for i in 5:
+				var v=Vector3(0.34*size.x,0.18*size.y,0).rotated(Vector3.UP,i*TAU/5)
+				facet(body,v,Vector3.ONE*size.y*0.31,"63bfc9")
+		deposits.append({"node":body,"model":obj,"pos":p,"hp":3,"ore":ore})
 		boulders.append(p)
 	return obj
 
@@ -363,6 +339,8 @@ func skiff(p):
 
 func landscape():
 	for i in 7: rock_meshes.append(rock_mesh())
+	stone(Vector3(-13,0.3,21),Vector3(2.5,2.1,2.2))
+	stone(Vector3(-16,0.3,16),Vector3(2.3,2.2,2.4))
 	for i in 345:
 		var p=at(randf_range(-198,198),randf_range(-198,198))
 		if p.y<0 or p.y>29 or absf(p.z)<5: continue

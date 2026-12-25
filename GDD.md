@@ -43,7 +43,9 @@ Event timing, frequency, warning cues and damage are tuning variables. Test for 
 
 ## 3. Building and protecting a home
 
-**Resources and tools.** Chop trees, mine rocks and scavenge wood, stone, metal, glass, electronic components, rope, fabric and rare minerals. Craft instantly from a 20-slot inventory. The tool set includes an axe, pickaxe, construction hammer, sledgehammer, crowbar, lockpicking kit, shovel, grappling hook, demolition charges and flashlight. Exact starting tools, recipes and quantities remain tuning decisions.
+**Resources and tools.** Gather timber from trees, stone and metal from boulders, and clay by digging. Spend materials directly on construction. Use the axe, flashlight, shovel, hammer or pickaxe with left click. Select hands for punching and tackling. Press E to interact and right-click to drop cargo.
+
+**Excavation.** Keep the natural terrain smooth outside square cuts. Cut underground rooms and tunnels beneath hills and rival houses. Hide access with a trapdoor. Losing three corner supports collapses a foundation. Construction uses a permanent 1 m grid, leveling stilts and stackable stories without a height cap. Continue jumping while placing pieces. Stair arrows point up.
 
 **Ownership.** Placing a foundation claims surrounding land. Players may own multiple properties and build anywhere outside opposing claims. Rivals cannot build inside another player's territory. They can enter, steal and destroy. A player who loses every home can claim an abandoned cabin or continue without a home.
 
@@ -53,13 +55,13 @@ Event timing, frequency, warning cues and damage are tuning variables. Test for 
 
 **Storage.** Players deliberately place valuables on display or in containers inside a home. An item can occupy only one location at a time. Theft and destruction remove the affected item's score when it leaves storage. A rival must deposit it at home to earn its value.
 
-**Burglary.** Crouch to reduce footstep noise, enter through windows or rotate a lockpick to find the correct opening angle. A forced breach trades discretion for speed. Defenses include locks, reinforced doors, fences, barricades, cameras, motion sensors, tripwires, concealed rooms, physical traps, comedic launch traps and rubber-projectile turrets. Equipment powers up automatically. Triggered alarms sound locally and activate automated defenses. Intruders can disable a triggered alarm. Rubber rounds knock players backward.
+**Burglary.** Crouch to reduce footstep noise, break glass and jump through windows or rotate a lockpick to find the correct opening angle. A forced breach trades discretion for speed. Defenses include locks, reinforced doors, fences, barricades, cameras, motion sensors, tripwires, concealed rooms, physical traps, comedic launch traps and rubber-projectile turrets. Equipment powers up automatically. Triggered alarms sound locally and activate automated defenses. Intruders can disable a triggered alarm. Slow visible rounds lead the target at launch, stop at cover and knock players backward.
 
 ## 4. Competitors and presentation
 
 **Combat.** Players punch, tackle and knock each other back. Active ragdolls and impact reactions provide physical comedy. A defeated player falls unconscious and can be looted or revived. After five seconds without revival, the player respawns at home, or at a random safe wilderness location if homeless.
 
-**AI.** Each opponent weighs risk and reward, builds multi-step plans and reassesses them when circumstances change. Give bots the same gathering costs, crafting, inventory limits, perception and public scoreboard information as humans. For example, a bot that sees a reinforced door can scout for a window or acquire a grappling hook. If a collapse destroys its route, it must replan. Hidden loot and undiscovered properties remain unknown until observed or revealed by a match rule.
+**AI.** Each opponent weighs risk and reward, builds multi-step plans and reassesses them when circumstances change. Give bots the same gathering costs, inventory limits, perception and public scoreboard information as humans. For example, a bot that sees a reinforced door can scout for a window or acquire a grappling hook. If a collapse destroys its route, it must replan. Hidden loot and undiscovered properties remain unknown until observed or revealed by a match rule.
 
 **Art and feedback.** Use custom Blender models, stylized semi-realistic scenery and humans with slightly exaggerated proportions. Contrast quiet exploration with tense burglaries and chaotic impacts. Keep the HUD minimal with floating prompts, a terrain minimap, time and live wealth rankings. Make deposit, theft, alarm, unconsciousness and final scoring changes legible.
 
@@ -88,7 +90,7 @@ Event timing, frequency, warning cues and damage are tuning variables. Test for 
 | Multiple properties | Each starter cabin begins claimed. Sum deposits across all active homes. Reveal every active home in the final minute. Respawn at the last home used for a deposit, falling back to the most recently claimed surviving home. | Owning a second house creates an escape route and another place to defend. |
 | Claim loss | Use a fixed radius around the first foundation of each property. Reject overlapping claims. Release the claim when its last foundation falls. An abandoned cabin can be claimed by an interaction at its foundation. | A broken wall leaves ownership intact. A demolished base cannot lock up the land. |
 | Partial breaches | An intact display or container keeps scoring after a wall or roof breaks. Destroyed storage drops its items immediately. Losing the last foundation drops all remaining deposits once. | A single hole in a wall cannot erase an entire collection. |
-| Knockout and inventory | Keep items that nobody took. A successful revive cancels respawn. Resources stack by type. The four permanent tools and 20 inventory slots occupy the bottom bar. Scrolling equips the highlighted item and E uses it. Each valuable takes one slot. A full inventory leaves the attempted pickup in place. | Makes the five-second looting window meaningful and prevents duplicate items. |
+| Knockout and inventory | Keep items that nobody took. A successful revive cancels respawn. Resources stack by type. Five tools, hands and 20 inventory slots occupy the bottom bar. Scroll to equip. Collect loose items automatically after a brief cooldown for your own drops. Each valuable takes one slot. A full inventory leaves the attempted pickup in place. | Makes the five-second looting window meaningful and prevents duplicate items. |
 | Alarm counterplay | Disabling an alarm stops its sound and linked turret fire until the owner resets it. Independent physical traps remain armed. | Burglars gain a useful countermeasure while mechanical defenses retain value. |
 | Ties and buzzer | Share the win on equal wealth. Only deposits completed before the timer expires count. Freeze scores at expiry. | Preserves the 15-minute limit and avoids ambiguous last-second transfers. |
 

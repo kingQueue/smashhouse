@@ -77,7 +77,6 @@ func _draw():
 	label("N",1144,35,14)
 	var cash=0
 	for item in a.bag: cash+=item.value
-	var stack=g.supply(a)
 	if g.state=="catalog":
 		catalog()
 		return
@@ -91,13 +90,20 @@ func _draw():
 			if g.prompt:
 				panel(423,522,434,37)
 				label(g.prompt,423,547,16,WHITE,434)
-			elif a.body.position.y<g.world.WATER:
+			elif g.world.submerged(a.body.position):
 				panel(410,522,460,37)
 				label("Hold Space to swim forward. Release to sink.",410,547,16,TEAL,460)
 		else:
 			panel(254,510,772,52)
 			var valid=g.can_place()
-			label("%s   /   %s     %d timber     Floor %d     %s"%[g.TABS[g.tab],g.BUILD[g.selection],g.COST[g.selection],g.level,"Click to build" if valid else "Cannot place here"],254,532,16,TEAL if valid else GOLD,772)
+			if g.selection==11:
+				for tip in [-1,1]:
+					var point=g.cursor+Vector3.FORWARD.rotated(Vector3.UP,g.turn*PI/2)*2.4*tip+Vector3.UP*(2.1+1.3*tip)
+					if g.cam.is_position_behind(point): continue
+					var at=g.cam.unproject_position(point)
+					panel(at.x-34,at.y-15,68,30)
+					label("UP" if tip>0 else "DOWN",at.x-34,at.y+5,14,GOLD if tip>0 else TEAL,68)
+			label("%s   /   %s     %d %s     Floor %d     %s"%[g.TABS[g.tab],g.BUILD[g.selection],g.COST[g.selection],g.resource_for(g.selection),g.level,"Click to build" if valid else "Cannot place here"],254,532,16,TEAL if valid else GOLD,772)
 			label("R   Rotate      PgUp / PgDn   Floor      RMB   Catalog      Esc   Exit",254,552,14,WHITE,772)
 	if g.state=="pick":
 		panel(441,181,398,355)
@@ -115,7 +121,7 @@ func _draw():
 	if g.state=="pause":
 		panel(315,100,650,520)
 		label("FIELD GUIDE",361,165,34,GOLD)
-		var lines=["WASD    Move       Shift    Sprint       Space    Jump","Water    Hold Space to swim forward, release to sink","Mouse wheel    Equip item       E    Use selected tool","Right-click    Interact, pick up, deposit, board or exit","Left click    Punch       Sprint + click    Tackle","G    Drop selected loot       Q    Smash or revive","B    Build catalog       R    Rotate       Click    Place","F    Remove highlighted piece       PgUp/Dn    Floor","ESC    Resume"]
+		var lines=["WASD    Move       Shift    Sprint       Space    Jump","Water    Hold Space to swim forward, release to sink","Wheel    Equip       Left click    Use tool","E    Interact, deposit or board       Right click    Drop","Hands    Punch       Sprint + punch    Tackle","Hammer    Break glass       Q    Revive","B    Build catalog       R    Rotate       Click    Place","F    Remove highlighted piece       PgUp/Dn    Floor","ESC    Resume"]
 		for i in lines.size(): label(lines[i],361,219+42*i,18,TEAL if i==8 else WHITE)
 	if g.state=="end":
 		panel(300,218,680,268)
@@ -143,19 +149,23 @@ func hotbar(g,cash):
 		1: verb="Switch off" if g.lamp.visible else "Switch on"
 		2: verb="Dig"
 		3: verb="Smash"
-		_: verb="Build" if g.selected_name=="Timber" else "Deposit"
-	label(g.selected_name+"    /    E   "+verb,408,609,18,WHITE,464)
-	label("Wheel   Equip      B   Build      Esc   Help",910,609,15,TEAL)
-	for i in 24:
-		var x=44+49*i+(14 if i>=4 else 0)
+		4: verb="Mine"
+		5: verb="Punch"
+		_: verb="Build" if g.selected_name in g.MATERIAL_NAMES else "Deposit"
+	var hint="LMB   "+verb if g.slot<6 else ("B   Build" if verb=="Build" else "E   Deposit")+"     RMB   Drop"
+	if g.state=="build": hint="Space   Jump     F   Remove"
+	label(g.selected_name+"    /    "+hint,370,609,17,WHITE,525)
+	label("Wheel   Equip      B   Catalog      Esc   Exit" if g.state=="build" else "Wheel   Equip      B   Build      Esc   Help",910,609,15,TEAL)
+	for i in 26:
+		var x=44+45*i+(14 if i>=6 else 0)
 		var active=i==g.slot
-		rounded(Rect2(x,625,45,59),GOLD if active else Color("243b3d"),7)
-		if active: rounded(Rect2(x+2,627,41,55),Color("594936"),6)
-		if i<4:
+		rounded(Rect2(x,625,42,59),GOLD if active else Color("243b3d"),7)
+		if active: rounded(Rect2(x+2,627,38,55),Color("594936"),6)
+		if i<6:
 			thumb(5,i,Rect2(x,640,45,35))
-		elif i-4<g.me.bag.size():
-			var item=g.me.bag[i-4]
-			thumb(6,6 if not item.value else g.ITEMS.find(item.title),Rect2(x,636,45,34))
+		elif i-6<g.me.bag.size():
+			var item=g.me.bag[i-6]
+			thumb(6,6+g.MATERIAL_NAMES.find(item.title) if not item.value else g.ITEMS.find(item.title),Rect2(x,636,45,34))
 			label(str(item.count) if not item.value else "$"+str(item.value),x,681,11,GOLD,45)
 		if i<9: label(i+1,x+6,639,10,TEAL)
 
@@ -178,14 +188,16 @@ func catalog_click(p):
 
 func catalog():
 	var g=game
-	var stack=g.supply(g.me)
-	var amount=stack.count if stack!=null else 0
+	var stock=[]
+	for resource in g.MATERIAL_NAMES:
+		var stack=g.supply(g.me,resource)
+		stock.append("%s  %d"%[resource,stack.count if stack!=null else 0])
 	var mouse=get_local_mouse_position()
 	draw_rect(Rect2(Vector2.ZERO,size),Color("04121685"))
 	rounded(Rect2(158,54,964,612),Color("11272bf9"),22)
 	label("Workshop",191,109,32)
 	label("BUILD   /   "+g.TABS[g.tab].to_upper(),397,107,16,TEAL)
-	label("%d timber available"%amount,845,106,16,GOLD)
+	label("     ".join(stock),668,106,15,GOLD)
 	rounded(Rect2(1051,77,47,44),Color("284346"),10)
 	label("×",1051,108,25,WHITE,47)
 	draw_line(Vector2(188,131),Vector2(1090,131),Color("426060"))
@@ -208,5 +220,7 @@ func catalog():
 		rounded(rect,Color("385657") if hover else Color("254145"),12)
 		thumb(g.tab,i,Rect2(p.x+44,p.y+1,137,103))
 		label(g.BUILD[id],p.x+13,p.y+124,16)
-		label("%d wood"%g.COST[id],p.x+154,p.y+124,13,GOLD if amount>=g.COST[id] else Color("ffae8c"))
+		var resource=g.resource_for(id)
+		var stack=g.supply(g.me,resource)
+		label("%d %s"%[g.COST[id],resource],p.x+149,p.y+124,13,GOLD if stack!=null and stack.count>=g.COST[id] else Color("ffae8c"))
 	label("Your view stays in third person while placing.    •    Right-click to change pieces.",191,637,15,TEAL)

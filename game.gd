@@ -6,8 +6,8 @@ const Hud = preload("res://hud.gd")
 const COLORS = ["ed753a","39a8ae","ae5596","e3b43c"]
 const ITEMS = ["Gold ingot","Emerald","Antique watch","Golden duck","Rare print","Ruby"]
 const VALUES = [250,450,160,700,340,520]
-const BUILD = ["Foundation","Wall","Window","Door","Alarm","Turret","Spring trap","Display","Roof","Bridge","Deck","Stairs","Lantern","Fence","Campfire","Planter","Sign"]
-const COST = [4,2,2,3,2,4,2,2,3,2,3,2,2,2,3,1,1]
+const BUILD = ["Foundation","Wall","Window","Door","Alarm","Turret","Spring trap","Display","Roof","Bridge","Deck","Stairs","Lantern","Fence","Campfire","Planter","Sign","Trapdoor"]
+const COST = [4,2,2,3,2,4,2,2,3,2,3,2,2,2,3,1,1,3]
 const SPRINT=10.4
 const JUMP=8.5
 const GRAVITY=16.2
@@ -45,7 +45,16 @@ var preview
 var selection = 0
 var turn = 0
 var build_center = Vector3.ZERO
-const TOOLS=["Axe","Torch","Shovel","Hammer"]
+const TOOLS=["Axe","Torch","Shovel","Hammer","Pickaxe","Hands"]
+const MATERIAL_NAMES=["Timber","Stone","Clay","Metal"]
+const MATERIAL_COLORS=["ae6d43","808899","c96c43","53c9da"]
+var shots=[]
+var sprint_blend=0.0
+var stair_guide=Node3D.new()
+var snap_height=0.0
+var wall_turn=-1
+var anchored=false
+var base_height=0.0
 const TABS=["Wood","Stone","Brick","Traps","Decorations"]
 const STRUCTURES=[0,1,2,3,8,9,10,11,7]
 const MATERIALS=[0,3,1]
@@ -75,6 +84,8 @@ func _ready():
 	glow.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
 	glow.albedo_color=Color(1,0.44,0.12,0.55)
 	add_child(world)
+	add_child(stair_guide)
+	make_guide()
 	world.generate()
 	add_child(cam)
 	cam.current = true
@@ -148,7 +159,7 @@ func start(count):
 	me = rules.players[0]
 	state = "play"
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	say("Wheel selects gear. E uses it. Right-click interacts. B builds.",6)
+	say("Left-click uses gear. E interacts. Right-click drops cargo. B builds.",6)
 	camera_update()
 
 func say(s,t=2.6):
@@ -162,16 +173,16 @@ func treasure(i=-1):
 func wood(amount=3):
 	return {"title":"Timber","value":0,"count":amount}
 
-func supply(a):
+func supply(a,resource="Timber"):
 	for item in a.bag:
-		if item.value==0: return item
+		if item.title==resource: return item
 	return null
 
-func drop(p,item):
+func drop(p,item,owner=-1):
 	var obj=item_model(item)
 	world.add_child(obj)
 	obj.position=p
-	drops.append({"pos":p,"item":item,"node":obj})
+	drops.append({"pos":p,"item":item,"node":obj,"owner":owner,"until":elapsed+1.75})
 
 func item_model(item):
 	var obj=Node3D.new()
@@ -201,12 +212,16 @@ func item_model(item):
 		beacon.material_override.emission_enabled=true
 		beacon.material_override.emission=Color("ffad10")
 	else:
-		for i in 3: world.box(obj,Vector3(0,0.16+i*0.24,0),Vector3(1.1,0.21,0.46),"ae6d43")
+		if item.title=="Timber":
+			for i in 3: world.box(obj,Vector3(0,0.16+i*0.24,0),Vector3(1.1,0.21,0.46),"ae6d43")
+		else:
+			for i in 3: world.facet(obj,Vector3((i-1)*0.24,0.31+0.23*(i%2),0),Vector3.ONE*0.62,MATERIAL_COLORS[MATERIAL_NAMES.find(item.title)])
 	return obj
 
 func pickup(a,d):
 	if not d in drops: return
-	if d.item.value==0 and supply(a)!=null: supply(a).count += d.item.count
+	if d.owner==a.id and elapsed<d.until: return
+	if d.item.value==0 and supply(a,d.item.title)!=null: supply(a,d.item.title).count += d.item.count
 	elif not rules.take(a,[d.item]):
 		if a==me: say("Pack full")
 		return
@@ -278,8 +293,26 @@ func part(h,kind,p,rot,style_override=-1,length=6.0):
 			h.flag=world.flag(body,COLORS[maxi(h.owner,0)])
 			h.flag.visible=h.owner>=0
 			if h.has_wing: world.extension(body,style)
-			world.box(body,Vector3(0,-0.095,0),Vector3(6.2,0.28,6.2),surface,true)
-			for i in 12: world.box(body,Vector3(0,0.052,i*0.5-2.75),Vector3(6,0.035,0.48),surface)
+			b.feet=[]
+			for x in [-2.7,2.7]:
+				for z in [-2.7,2.7]:
+					var foot=p+Vector3(x,0,z)
+					var bottom=world.earth.floor_at(foot)
+					var depth=maxf(0.28,p.y-bottom+0.16)
+					var post=world.box(body,Vector3(x,-depth/2,z),Vector3(0.34,depth,0.34),trim,true)
+					b.feet.append({"p":foot,"post":post,"shape":body.get_child(-1),"bottom":bottom})
+			b.panels=[]
+			for x in [-2,0,2]:
+				for z in [-2,0,2]:
+					var offset=Vector3(x,0,z)
+					var tile=world.box(body,offset-Vector3.UP*0.07,Vector3(2,0.24,2),surface,true)
+					b.panels.append({"pos":p+offset,"node":tile,"shape":body.get_child(-1)})
+					for i in 4: world.box(tile,Vector3(0,0.13,i*0.5-0.75),Vector3(1.98,0.035,0.477),surface)
+		"Trapdoor":
+			b.panel=world.box(body,Vector3.UP*0.01,Vector3(1.99,0.12,1.99),surface,true)
+			b.shape=body.get_child(-1)
+			for i in 4: world.box(b.panel,Vector3(0,0.07,i*0.49-0.735),Vector3(1.97,0.04,0.46),surface)
+			world.box(b.panel,Vector3(0.72,0.105,0),Vector3(0.07,0.055,0.3),"53452e")
 		"Wall","Window","Door","Passage":
 			if length!=6.0 or (kind=="Wall" and edge!=null and owns_new):
 				world.parapet(body,length,surface,trim,style)
@@ -300,10 +333,16 @@ func part(h,kind,p,rot,style_override=-1,length=6.0):
 						while x<2.97:
 							world.box(body,Vector3(s*x,0.18+(row+0.5)*rise,0),Vector3(0.029,rise,0.24),seam)
 							x+=block
-			world.box(body,Vector3(0,2.83,0),Vector3(6,0.36,0.32),"533626",true)
+			world.box(body,Vector3(0,2.93,0),Vector3(6,0.14,0.32),"533626",true)
 			if kind=="Window":
-				world.box(body,Vector3(0,0.82,0),Vector3(2.5,0.12,0.52),trim)
-				world.box(body,Vector3(0,0.4,0),Vector3(2.2,0.8,0.3),"874629",true)
+				world.box(body,Vector3(0,0.29,0),Vector3(2.2,0.58,0.27),trim,true)
+				world.box(body,Vector3(0,0.58,0),Vector3(2.35,0.07,0.35),trim)
+				b.panel=world.box(body,Vector3(0,1.72,0),Vector3(2.18,2.27,0.07),"82dce7",true)
+				b.shape=body.get_child(-1)
+				b.panel.material_override.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+				b.panel.material_override.albedo_color=Color(0.45,0.86,1.0,0.46)
+				for dx in [-0.55,0.55]:
+					world.box(b.panel,Vector3(dx,0.15,0),Vector3(0.055,1.31,0.08),"c8f3fd").rotation.z=-0.46
 			if kind=="Door":
 				h.door = b
 				b.locked = h.owner>=0
@@ -344,7 +383,7 @@ func part(h,kind,p,rot,style_override=-1,length=6.0):
 				body.add_child(b.speaker)
 			world.box(body,Vector3(0,0.72,0),Vector3(0.28,1.45,0.28),"324557",true)
 			world.box(body,Vector3(0,1.53,0),Vector3(0.58,0.5,0.6),"df4933")
-			if kind=="Turret": world.box(body,Vector3(0,1.5,0.54),Vector3(0.24,0.25,0.8),"263342")
+			if kind=="Turret": b.barrel=world.box(body,Vector3(0,1.5,0.54),Vector3(0.24,0.25,0.8),"263342")
 	return b
 
 func refresh(h):
@@ -374,13 +413,18 @@ func destroy(b):
 		world.box(chip,Vector3.ZERO,Vector3(0.75,0.25,0.4),"915637",true)
 		chip.apply_central_impulse(Vector3(randf_range(-3,3),3,randf_range(-3,3)))
 		get_tree().create_timer(3).timeout.connect(chip.queue_free)
+	if b.has("cover") and is_instance_valid(b["cover"].node):
+		b["cover"].shape.disabled=false
+		b["cover"].node.visible=true
 	if b==h.door: h.door = null
 	if b==h.display:
 		h.display = null
 		while h.stash.size()>0: drop(h.pos,h.stash.pop_back())
 	if b.kind=="Foundation":
 		for other in pieces.duplicate():
-			if other.home==h: destroy(other)
+			var above=other.pos.y-b.pos.y
+			if other.home==h or (other.home.owner==h.owner and above>0.1 and flat_dist(other.pos,b.pos)<=3.15):
+				destroy(other)
 		rules.homes.erase(h)
 	elif b.kind in ["Wall","Window","Door"] and b.anchor==null:
 		var walls = 0
@@ -409,8 +453,8 @@ func _input(e):
 			elif state=="build":
 				if e.button_index==1: place()
 				if e.button_index==2: open_catalog()
-			elif e.button_index==2: interact()
-			elif e.button_index==1 and riding==null: strike()
+			elif e.button_index==2: drop_selected()
+			elif e.button_index==1 and riding==null: use_tool()
 		elif state=="menu" and e.button_index==1:
 			if e.position.y>=473 and e.position.y<=511 and e.position.x>=92 and e.position.x<476:
 				bots=1+int((e.position.x-92)/128)
@@ -441,7 +485,7 @@ func _input(e):
 			else: say("Pin slipped. Align the two marks.")
 		return
 	if riding!=null:
-		if k==KEY_E and slot==1: use_tool()
+		if k==KEY_E: leave_boat()
 		return
 	if k==KEY_B:
 		if state=="catalog": close_catalog()
@@ -454,18 +498,22 @@ func _input(e):
 	if k>=KEY_1 and k<=KEY_9:
 		select_slot(mini(k-KEY_1,TOOLS.size()+me.bag.size()-1))
 		return
+	if k==KEY_SPACE and me.body.is_on_floor() and not world.submerged(me.body.position):
+		var feet=me.body.position
+		me.body.velocity.y=11.1 if feet.y<world.shore_height(feet)-2.5 else JUMP
+		return
 	if state=="build":
-		if k==KEY_E: use_tool()
-		if k==KEY_PAGEUP: level=mini(10,level+1)
-		if k==KEY_PAGEDOWN: level=maxi(0,level-1)
+		if k==KEY_PAGEUP: level+=1
+		if k==KEY_PAGEDOWN: level-=1
 		if k==KEY_R: turn=(turn+1)%4
 		return
 	match k:
-		KEY_E: use_tool()
-		KEY_G: drop_selected()
-		KEY_Q: strike(true)
-		KEY_SPACE:
-			if me.body.is_on_floor() and me.body.position.y>=World.WATER: me.body.velocity.y=JUMP
+		KEY_E: interact()
+		KEY_Q:
+			closest_action()
+			if action.has("a"):
+				action.a.down=0
+				action.a.hp=3
 
 func camera_update():
 	var p = me.body.position
@@ -476,15 +524,20 @@ func camera_update():
 	cam.position = dest if hit.is_empty() else hit.position.lerp(focus,0.09)
 	if cam.position.distance_to(focus)>0.01: cam.look_at(focus)
 	me.model.visible = cam.position.distance_to(focus)>0.78
+	stair_guide.visible=state=="build" and selection==11
 	if state=="build":
 		var aim=-cam.global_basis.z
 		var ahead=Vector3.FORWARD.rotated(Vector3.UP,yaw)
 		var reach=clampf(1.6/maxf(-aim.y,0.1),2.2,15.0)
 		var point=p+ahead*reach
+		if world.shore_height(p)>p.y+1.8:
+			var dig_ray=PhysicsRayQueryParameters3D.create(focus,focus+aim*reach,2)
+			var face=get_world_3d().direct_space_state.intersect_ray(dig_ray)
+			if face: point=face.position-ahead*0.6
 		cursor=world.at(round(point.x),round(point.z))
 		snap_build()
-		var rot=edge_turn if edge!=null else turn
-		preview.rotation.y=rot*PI/2
+		var rot=edge_turn if edge!=null else (wall_turn if wall_turn>=0 and selection in [1,2,3] else turn)
+		preview.rotation=Vector3(0,rot*PI/2,0)
 		preview.position=cursor+Vector3.UP*0.16
 		var dims=Vector3.ONE
 		match selection:
@@ -495,7 +548,13 @@ func camera_update():
 				dims=Vector3(span,3,0.21)
 				preview.position.y+=1.34
 			9: dims=Vector3(2.6,0.22,maxf(span,0.08))
-			11: dims=Vector3(2.5,0.4,6)
+			11:
+				dims=Vector3(2.5,0.24,6.71)
+				preview.position=cursor+Vector3.UP*1.5
+				preview.rotation.x=atan(0.5)
+				stair_guide.position=cursor
+				stair_guide.rotation.y=rot*PI/2
+			17: dims=Vector3(2,0.13,2)
 			13: dims=Vector3(3,1,0.2)
 		preview.mesh.size=dims
 		preview.material_override.albedo_color=Color(0.3,1,0.7,0.58) if can_place() else Color(1,0.3,0.15,0.55)
@@ -505,29 +564,24 @@ func closest_action():
 	var p = me.body.position
 	if riding!=null:
 		action.clear()
-		prompt="RMB   Step ashore"
+		prompt="E   Step ashore"
 		return
 	for boat in world.boats:
 		if p.distance_to(boat.position)<4.3:
-			prompt="RMB   Board skiff"
+			prompt="E   Board skiff"
 			action={"boat":boat}
 			return
 	var best = 2.65
 	action = {}
 	prompt = ""
-	for d in drops:
-		var dist = p.distance_to(d.pos)
-		if dist<best:
-			best = dist
-			action = {"d":d}
-			prompt = "RMB   Take "+d.item.title+("   $"+str(d.item.value) if d.item.value else "")
 	for a in rules.players:
 		if a.down>0 and a!=me and p.distance_to(a.body.position)<2:
 			action = {"a":a}
-			prompt = "RMB   Loot     Q   Revive"
+			prompt = "E   Loot     Q   Revive"
 			return
 	for b in pieces:
 		var dist = p.distance_to(b.pos)
+		if b.kind=="Trapdoor" and flat_dist(b.pos,p)<1.15 and absf(p.y-b.pos.y)<3.5: dist*=0.16
 		if b.kind=="Display" and dist<=2.0: dist*=0.5
 		if b.kind=="Door" and b.open and dist>0.85: dist+=0.6
 		if dist>best: continue
@@ -535,11 +589,15 @@ func closest_action():
 		var own = h.owner==0
 		match b.kind:
 			"Display":
-				prompt = "RMB   Deposit valuables" if own else ("RMB   Claim cabin" if h.owner==-1 else "RMB   Steal   ·   %d items"%h.stash.size())
+				prompt = "E   Deposit valuables" if own else ("E   Claim cabin" if h.owner==-1 else "E   Steal   ·   %d items"%h.stash.size())
 			"Door":
-				prompt = "RMB   Close door" if b.open else ("RMB   Open" if own or not b.locked else "RMB   Pick lock     Q   Smash")
-			"Alarm": prompt = "RMB   Reset alarm" if own else "RMB   Disable alarm"
-			"Window": prompt = "RMB   Vault window"
+				prompt = "E   Close door" if b.open else ("E   Open" if own or not b.locked else "E   Pick lock   /   Hammer to break")
+			"Alarm": prompt = "E   Reset alarm" if own else "E   Disable alarm"
+			"Trapdoor": prompt="E   Close hatch" if b.open else "E   Open hatch"
+			"Window":
+				if b.open: prompt="Space   Jump through"
+				else: prompt="Break glass with the hammer"
+
 			_: continue
 		action = {"b":b}
 		best = dist
@@ -548,7 +606,6 @@ func interact():
 	closest_action()
 	if riding!=null: leave_boat(); return
 	if action.has("boat"): riding=action.boat
-	elif action.has("d"): pickup(me,action.d)
 	elif action.has("a"): rules.take(me,action.a.bag)
 	elif action.has("b"):
 		var b = action.b
@@ -570,9 +627,7 @@ func interact():
 					say("Banked at home" if rules.deposit(me,h) else "Find gold to deposit")
 				else: say("Stolen! Take it home." if rules.take(me,h.stash) else "Empty display or pack full")
 				refresh(h)
-			"Window":
-				var dir = (b.pos-h.pos).normalized()
-				me.body.position = b.pos+dir*(-1.25 if (me.body.position-b.pos).dot(dir)>0 else 1.25)+Vector3.UP*0.25
+			"Trapdoor": door(b,not b.open)
 			"Alarm":
 				h.disabled = h.owner!=0
 				h.alarm = false
@@ -598,27 +653,19 @@ func strike(smash=false):
 	var forward = Vector3.FORWARD.rotated(Vector3.UP,yaw)
 	me.cool=0.46
 	if smash:
-		closest_action()
-		if action.has("a"):
-			action.a.down=0
-			action.a.hp=3
-			return
 		var query = PhysicsRayQueryParameters3D.create(p+Vector3.UP,p+Vector3.UP+forward*3,1,[me.body.get_rid()])
 		var hit = get_world_3d().direct_space_state.intersect_ray(query)
 		for b in pieces:
 			if hit.get("collider")==b.node:
+				if b.kind=="Window" and not b.open:
+					door(b,true)
+					say("Glass broken   /   Jump through")
+					return
 				b.hp -= 1
 				say("%s   ·   %d strength left"%[b.kind,b.hp])
 				if b.hp<=0: destroy(b)
 				return
-		var h = near_home(p,4)
-		if h!=null:
-			for b in pieces:
-				if b.home==h and b.kind=="Foundation":
-					b.hp-=1
-					say("Foundation   ·   %d strength left"%b.hp)
-					if b.hp<=0: destroy(b)
-					return
+		return
 	else:
 		if key(KEY_SHIFT): me.push=forward*10
 		for a in rules.players:
@@ -688,6 +735,13 @@ func decide(a):
 		if value>best:
 			best=value
 			goal={"d":d,"pos":d.pos}
+	if best<300 and supply(a,"Metal")==null and a.bag.size()<Rules.LIMIT:
+		for rock in world.deposits:
+			if not rock.ore: continue
+			var distance=p.distance_to(rock.pos)
+			if distance<22 and 300-distance>best:
+				best=300-distance
+				goal={"ore":true,"pos":rock.pos}
 	if goal.is_empty():
 		if a.goal.has("roam") and p.distance_to(a.goal.pos)>2 and not a.path.is_empty(): return
 		goal={"roam":true,"pos":Vector3(randi_range(-130,130),0,randi_range(-130,130))}
@@ -716,6 +770,11 @@ func bot_move(a):
 			return a.escape
 		a.escape=Vector3.ZERO
 		if supply(a)==null: chop(a)
+		if supply(a,"Metal")==null and a.bag.size()<Rules.LIMIT and a.cool<=0:
+			for rock in world.deposits:
+				if rock.ore and p.distance_to(rock.pos)<4.4:
+					hit_rock(a,rock)
+					break
 		decide(a)
 		a.brain=randf_range(0.65,1.1)
 	if a.cool<=0:
@@ -785,9 +844,9 @@ func movement(a,dt):
 	a.push=a.push.move_toward(Vector3.ZERO,dt*19)
 	body.velocity.x=dir.x*speed+a.push.x
 	body.velocity.z=dir.z*speed+a.push.z
-	if a==me and body.position.y<World.WATER:
+	if a==me and world.submerged(body.position):
 		swim(body,dt,key(KEY_SPACE))
-	elif body.position.y<world.WATER:
+	elif world.submerged(body.position):
 		var dive=(a==me and key(KEY_CTRL)) or (a!=me and a.goal.has("d") and a.goal.pos.y<world.WATER and flat_dist(a.goal.pos,body.position)<2)
 		body.velocity.y=-3.0 if dive else clampf((world.WATER-body.position.y)*6.0+1.0,1.0,6.0)
 		if not dive and body.is_on_wall(): body.velocity.y=6.6
@@ -797,16 +856,24 @@ func movement(a,dt):
 	body.move_and_slide()
 	body.position.x=clampf(body.position.x,-245,245)
 	body.position.z=clampf(body.position.z,-245,245)
-	if body.position.y< -18: respawn(a)
+	if body.position.y< -66: respawn(a)
 	if dir.length()>0.1:
 		a.model.rotation.y=lerp_angle(a.model.rotation.y,atan2(-dir.x,-dir.z),0.25)
 	a.walk+=dt*speed*2.2
-	var stride = sin(a.walk)*0.56*dir.length()
+	var run=1.0 if speed>=SPRINT and dir.length()>0.1 and body.is_on_floor() else 0.0
+	if a==me:
+		sprint_blend=move_toward(sprint_blend,run,dt*4.5)
+		cam.fov=75+6*sprint_blend
+		run=sprint_blend
+	a.model.rotation.x=lerpf(a.model.rotation.x,-run*0.25,minf(1,dt*11))
+	var stride = sin(a.walk)*(0.56+0.39*run)*dir.length()
 	a.model.get_node("legL").rotation.x=stride
 	a.model.get_node("legR").rotation.x=-stride
 	a.model.get_node("armL").rotation.x=-stride
 	a.model.get_node("armR").rotation.x=stride
-	if a==me: hands(dt)
+	if a==me:
+		hands(dt)
+		if swing_time<=0 and not lamp.visible: a.model.get_node("armR").rotation.x+=stride*run
 	a.model.scale.y=0.66 if a==me and sneak else 1.0
 	a.model.rotation.z=1.45 if a.down>0 else 0.0
 
@@ -816,6 +883,8 @@ func input_dir():
 func respawn(a):
 	var h=rules.respawn_home(a)
 	a.body.position = h.pos+Vector3(0,0.3,5) if h!=null else Vector3(randf_range(-12,12),0.5,randf_range(-12,12))
+	if h!=null and world.earth.floor_at(a.body.position)>a.body.position.y+0.1:
+		a.body.position=h.pos+Vector3(0,0.18,1.65)
 	a.body.velocity=Vector3.ZERO
 	a.brain=0
 
@@ -837,10 +906,10 @@ func defenses(dt):
 			if h.disabled: continue
 			if b.kind=="Alarm" and v.length()<5:
 				h.alarm=true
-				if a==me: say("ALARM   /   Right-click the red sensor to disable",0.6)
-			if b.kind=="Turret" and v.length()<8 and h.timer<=0 and (h.alarm or v.length()<4):
-				h.timer=1.4
-				hurt(a,v)
+				if a==me: say("ALARM   /   Press E at the red sensor to disable",0.6)
+			if b.kind=="Turret" and v.length()<15 and elapsed>=b.get("reload",0) and (h.alarm or v.length()<10):
+				fire(b,a)
+				b.reload=elapsed+0.92
 
 func event(index):
 	match index:
@@ -877,7 +946,7 @@ func _physics_process(dt):
 	rules.tick(dt)
 	if before>450 and rules.left<=450:
 		world.light(true)
-		say("Nightfall    /    F for flashlight")
+		say("Nightfall    /    2 then left-click for light")
 	if before>60 and rules.left<=60: say("Final minute! All properties revealed.",5)
 	if event_index<4 and elapsed>=150*(event_index+1):
 		event(events[event_index])
@@ -887,8 +956,11 @@ func _physics_process(dt):
 	if state=="pick":
 		angle=clampf(angle+input_dir().x*dt*2.4,-PI,PI)
 		if not lock in pieces or lock.pos.distance_to(me.body.position)>3: state="play"
+	advance_shots(dt)
 	defenses(dt)
-	for a in rules.players: movement(a,dt)
+	for a in rules.players:
+		movement(a,dt)
+		collect_nearby(a)
 	camera_update()
 	closest_action()
 	if slot>=TOOLS.size()+me.bag.size() or selected_name!=slot_name(slot): select_slot(mini(slot,TOOLS.size()+me.bag.size()-1))
@@ -898,18 +970,18 @@ func _physics_process(dt):
 
 
 func fortify(a,h):
-	var wood_stack=supply(a)
-	if wood_stack==null: return
-	for i in [4,5,6]:
-		if wood_stack.count<COST[i]: continue
+	for i in [5,4,6]:
+		var stock=supply(a,resource_for(i))
+		if stock==null: continue
+		if stock.count<COST[i]: continue
 		var exists=false
 		for b in pieces:
 			if b.home==h and b.kind==BUILD[i]: exists=true
 		if exists: continue
-		var offset=[Vector3(2,0,2),Vector3(-2,0,2),Vector3(0,0,2)][i-4]
+		var offset=[Vector3(2,0,2),Vector3(-2,0,3.7),Vector3(0,0,2)][i-4]
 		part(h,BUILD[i],h.pos+offset,0)
-		wood_stack.count-=COST[i]
-		if wood_stack.count==0: a.bag.erase(wood_stack)
+		stock.count-=COST[i]
+		if stock.count==0: a.bag.erase(stock)
 		return
 
 func stop_alarms():
@@ -919,6 +991,7 @@ func stop_alarms():
 			b.speaker.stream=null
 
 func _exit_tree():
+	if not lamp.is_inside_tree() and lamp.get_parent()==null: lamp.free()
 	stop_alarms()
 	for h in rules.homes+posts:
 		h.door=null
@@ -985,12 +1058,16 @@ func select_slot(index):
 		carried.add_child(prop)
 		prop.scale=Vector3.ONE*0.48
 		prop.position=Vector3(0,-0.29,-0.13)
-	elif slot!=1:
+	elif slot!=1 and slot!=5:
 		world.box(carried,Vector3(0,0,-0.17),Vector3(0.067,0.075,0.82),"935831")
 		world.box(carried,Vector3(0,0,0.13),Vector3(0.08,0.09,0.24),"443034")
 		if slot==0:
 			world.box(carried,Vector3(0,0,-0.49),Vector3(0.13,0.28,0.16),"65737a")
 			world.box(carried,Vector3(0,-0.18,-0.49),Vector3(0.08,0.15,0.26),"d6e2de")
+		elif slot==4:
+			for side in [-1,1]:
+				world.beam(carried,Vector3(0,0,-0.52),Vector3(0,side*0.30,-0.46),0.079,"839eaa")
+				world.beam(carried,Vector3(0,side*0.30,-0.46),Vector3(0,side*0.46,-0.31),0.044,"c2dfe7")
 		elif slot==2:
 			world.ball(carried,Vector3(0,0,-0.7),Vector3(0.33,0.085,0.5),"9caeb4")
 		else:
@@ -999,7 +1076,7 @@ func select_slot(index):
 
 func drop_selected():
 	if slot<TOOLS.size(): return
-	drop(me.body.position,me.bag.pop_at(slot-TOOLS.size()))
+	drop(me.body.position,me.bag.pop_at(slot-TOOLS.size()),me.id)
 	select_slot(mini(slot,TOOLS.size()+me.bag.size()-1))
 
 func use_tool():
@@ -1007,23 +1084,17 @@ func use_tool():
 	match slot:
 		0: chop(me)
 		1: lamp.visible=not lamp.visible
-		2:
-			var p=me.body.position+Vector3.FORWARD.rotated(Vector3.UP,yaw)*2.5
-			if near_home(p,7)==null and world.pits.size()<20 and p.y>=World.WATER:
-				swing_time=0.42
-				world.pits.append(Vector2(p.x,p.z))
-				world.terrain()
-				say("Dug a hollow")
-			else: say("Cannot dig here")
+		2: dig()
 		3:
 			swing_time=0.42
 			strike(true)
+		4: mine()
+		5:
+			swing_time=0.36
+			strike()
 		_:
-			if selected_name=="Timber": open_catalog()
-			else:
-				closest_action()
-				if action.has("b") and action.b.kind=="Display" and action.b.home.owner==0: interact()
-				else: say("Deposit at your display or press G to drop")
+			if selected_name in MATERIAL_NAMES: open_catalog()
+			else: interact()
 
 func hands(dt):
 	draw_amount=move_toward(draw_amount,1.0 if slot==1 else 0.0,dt*3.8)
@@ -1033,7 +1104,7 @@ func hands(dt):
 	arm.position.x=0.1
 	if lamp.visible or swing_time>0: me.model.rotation.y=lerp_angle(me.model.rotation.y,yaw,0.32)
 	swing_time=maxf(0,swing_time-dt)
-	var target=1.22 if slot>=TOOLS.size() else 0.64
+	var target=1.22 if slot>=TOOLS.size() else (0.0 if slot==5 else 0.64)
 	carried.rotation.z=-0.32 if slot<TOOLS.size() else 0.0
 	target=lerpf(target,1.54+pitch,draw_amount)
 	arm.rotation.x=target+sin(swing_time/0.42*PI)*1.1
@@ -1060,7 +1131,7 @@ func close_catalog():
 
 func catalog_items():
 	if tab==3: return [4,5,6]
-	if tab==4: return [12,13,14,15,16]
+	if tab==4: return [12,13,14,15,16,17]
 	return STRUCTURES
 
 func choose_piece(id):
@@ -1068,7 +1139,8 @@ func choose_piece(id):
 	if tab<3: finish_index=FINISHES.find(MATERIALS[tab])
 	state="build"
 	turn=0
-	level=maxi(0,roundi((me.body.position.y-maxf(0,world.height(me.body.position.x,me.body.position.z)))/3))
+	base_height=roundf(me.body.position.y/3.0)*3
+	level=0
 	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 	camera_update()
 
@@ -1206,6 +1278,9 @@ func bridge_fit():
 	bridge_valid=level==0 and (linked or low>0 or high<6 or world.shore_height(start)<-0.74 and world.shore_height(start)>-0.8)
 
 func snap_build():
+	anchored=false
+	wall_turn=-1
+	snap_height=base_height+level*3.0
 	edge=null
 	span=6.0
 	bridge_valid=false
@@ -1231,20 +1306,16 @@ func snap_build():
 		if edge!=null:
 			cursor=snap_point
 			return
-	cursor.y=maxf(0,cursor.y)+3*level
-	var h=build_anchor(cursor)
-	if h!=null:
-		if selection in [1,2,3]: cursor=h.pos+Vector3.BACK.rotated(Vector3.UP,turn*PI/2)*3
-		if selection in [7,8]: cursor=h.pos
-	if level>0:
-		for b in pieces:
-			if b.kind in ["Deck","Foundation","Roof","Wall","Window","Door"] and absf(b.pos.y+3-cursor.y)<0.2:
-				if flat_dist(cursor,b.pos)<2.6 and selection==10: cursor=b.home.pos+Vector3.UP*3
+	snap_structure()
 
 func supported():
 	if selection==9: return bridge_valid
 	if edge!=null and selection==1: return edge in pieces
-	var ground_y=world.height(cursor.x,cursor.z)
+	if anchored or selection==0: return true
+	if selection==17 and world.earth.surface_at(cursor)<cursor.y-1:
+		for direction in [Vector3.LEFT,Vector3.RIGHT,Vector3.BACK,Vector3.FORWARD]:
+			if absf(world.earth.floor_at(cursor+direction*1.1)-cursor.y)<0.25: return true
+	var ground_y=world.earth.floor_at(cursor)
 	if absf(ground_y-cursor.y)<0.45: return true
 	for b in pieces:
 		var dy=cursor.y-b.pos.y
@@ -1261,27 +1332,31 @@ func can_place():
 	for h in rules.homes:
 		if h.owner<=0: continue
 		var extents=Vector2(3,3) if selection in [0,8,10] else (Vector2(1.3,3) if selection>=9 else (Vector2(3,0.15) if selection in [1,2,3] else Vector2(0.5,0.5)))
-		var rot=edge_turn if edge!=null else turn
+		var rot=edge_turn if edge!=null else (wall_turn if wall_turn>=0 and selection in [1,2,3] else turn)
 		if selection==9: extents.y=span/2
 		if edge!=null: extents.x=span/2
 		var local=(h.pos-cursor).rotated(Vector3.UP,-rot*PI/2)
 		if (Vector2(local.x,local.z).abs()-extents).max(Vector2.ZERO).length()<KEEP_OUT: return false
 	if not supported(): return false
+	if not enough_room(): return false
 	if selection==0:
-		if near_home(cursor,7)!=null: return false
-		for x in [-3,3]:
-			for z in [-3,3]:
-				if absf(world.height(cursor.x+x,cursor.z+z)-cursor.y)>0.4: return false
-		return true
+		for other in rules.homes:
+			if flat_dist(cursor,other.pos)<7 and absf(cursor.y-other.pos.y)<2.9: return false
+		if world.shore_height(cursor)<World.WATER: return false
+		return absf(cursor.y-foundation_height(cursor))<0.25
 	var h=build_anchor(cursor)
 	if h!=null:
 		if h.owner>0: return false
 		if selection==7 and (h.owner!=0 or h.display!=null or not h in rules.homes): return false
-		if selection==3 and h.door!=null: return false
+		if selection==3 and h.door!=null and absf(h.door.pos.y-cursor.y)<0.2: return false
 	elif selection==7: return false
 	for b in pieces:
 		if absf(cursor.y-b.pos.y)>0.25: continue
+		if selection==17 and b.kind=="Deck" and maxf(absf(b.pos.x-cursor.x),absf(b.pos.z-cursor.z))<4: return false
 		if b.kind in ["Foundation","Deck","Bridge"] and selection not in [9,10]: continue
+		if selection in [1,2,3] and b.kind in ["Wall","Window","Door","Passage"] and b.rotation%2==(wall_turn if wall_turn>=0 else turn)%2 and edge==null:
+			var offset=b.node.to_local(cursor)
+			if absf(offset.z)<0.2 and absf(offset.x)<5.98: return false
 		if b.kind=="Bridge" and selection==9:
 			var apart=(cursor-b.pos).rotated(Vector3.UP,-turn*PI/2)
 			var limit=Vector2(1.3,b.length/2) if b.rotation%2==turn%2 else Vector2(b.length/2,1.3)
@@ -1293,8 +1368,9 @@ func can_place():
 
 func place():
 	if not can_place(): say("Check support, clearance and the 12 m rival boundary"); return
-	var stack=supply(me)
-	if stack==null or stack.count<COST[selection]: say("Equip the axe and use E beside a tree"); return
+	var needed=resource_for(selection)
+	var stack=supply(me,needed)
+	if stack==null or stack.count<COST[selection]: say("Need %d %s"%[COST[selection],needed]); return
 	stack.count-=COST[selection]
 	if stack.count==0: me.bag.erase(stack)
 	owns_new=true
@@ -1302,17 +1378,25 @@ func place():
 		cabin(cursor,0,false)
 	else:
 		var h=build_anchor(cursor)
-		if selection==10 and level>0:
+		if selection==10:
 			for existing in pieces.duplicate():
 				if existing.kind=="Roof" and (existing.pos+Vector3.UP*3).distance_to(cursor)<0.2:
 					destroy(existing)
-		if h==null or h.owner<0 or selection in [9,10,11] or edge!=null or selection>=12:
+		if h==null or h.owner<0 or selection in [9,10,11] or edge!=null or selection in [12,13,14,15,16]:
 			h={"pos":cursor,"style":0,"owner":0,"display":null,"door":null,"disabled":false,"alarm":false,"timer":0.0,"stash":[]}
 			posts.append(h)
-		var rot=edge_turn if edge!=null else turn
+		var rot=edge_turn if edge!=null else (wall_turn if wall_turn>=0 and selection in [1,2,3] else turn)
 		var style=FINISHES[finish_index] if selection in STRUCTURES else 0
 		var piece=part(h,BUILD[selection],cursor,rot,style,span)
 		if edge!=null: piece.anchor=edge.node
+		if selection==17:
+			for foundation in pieces:
+				if foundation.kind!="Foundation": continue
+				for tile in foundation.panels:
+					if tile.pos.distance_to(cursor)<0.1:
+						tile.node.visible=false
+						tile.shape.disabled=true
+						piece.cover=tile
 		if selection==9:
 			for boat in world.boats:
 				var local=piece.node.to_local(boat.position)
@@ -1325,3 +1409,241 @@ func place():
 		refresh(h)
 	owns_new=false
 	say("Built "+BUILD[selection])
+
+func collect_nearby(a):
+	if a.down>0 or (a==me and riding!=null): return
+	var p=a.body.position
+	for d in drops.duplicate():
+		if p.distance_squared_to(d.pos)>2.8: continue
+		if a.bag.size()>=Rules.LIMIT and (d.item.value>0 or supply(a,d.item.title)==null): continue
+		var ray=PhysicsRayQueryParameters3D.create(p+Vector3.UP,d.pos+Vector3.UP*0.65,1,[a.body.get_rid()])
+		if get_world_3d().direct_space_state.intersect_ray(ray).is_empty(): pickup(a,d)
+
+func harvest(resource,amount):
+	var stack=supply(me,resource)
+	if stack!=null: stack.count+=amount
+	elif me.bag.size()<Rules.LIMIT: me.bag.append({"title":resource,"count":amount,"value":0})
+	else:
+		drop(me.body.position,{"title":resource,"count":amount,"value":0})
+		say("Pack full. Harvest left at your feet.")
+		return
+	say("+%d %s"%[amount,resource])
+
+func mine():
+	if me.cool>0: return
+	var target
+	var limit=4.4
+	var forward=Vector3.FORWARD.rotated(Vector3.UP,yaw)
+	for rock in world.deposits:
+		var delta=rock.pos-me.body.position
+		if delta.length()<limit and forward.dot(delta.normalized())>0.35:
+			target=rock
+			limit=delta.length()
+	if target==null: say("Face a boulder or blue ore vein"); return
+	swing_time=0.42
+	hit_rock(me,target)
+
+func hit_rock(a,target):
+	a.cool=0.42
+	target.hp-=1
+	if target.hp>0:
+		target.model.scale*=0.93
+		if a==me: say("%s   /   %d more strikes"%["Metal ore" if target.ore else "Stone",target.hp])
+		return
+	if a==me: harvest("Metal" if target.ore else "Stone",8)
+	else: a.bag.append({"title":"Metal","count":8,"value":0})
+	world.deposits.erase(target)
+	world.boulders.erase(target.pos)
+	target.model.queue_free()
+	target.node.queue_free()
+	nav_dirty=true
+
+func dig():
+	if me.cool>0: return
+	var origin=me.body.position+Vector3.UP*1.42
+	var dir=Vector3.FORWARD.rotated(Vector3.RIGHT,pitch).rotated(Vector3.UP,yaw)
+	var ray=PhysicsRayQueryParameters3D.create(origin,origin+dir*5.6,1,[me.body.get_rid()])
+	var hit=get_world_3d().direct_space_state.intersect_ray(ray)
+	if not hit or (hit.collider.collision_layer&2)==0:
+		say("Aim the shovel down at soil or into a rock face")
+		return
+	var point=hit.position+dir*0.055
+	var base=floori(point.y/3.0)*3
+	if (absf(hit.normal.y)<0.6 or point.y>me.body.position.y+0.6) and pitch>-0.62: base=roundi(me.body.position.y/3)*3
+	if excavate(world.earth.tile(point),base):
+		me.cool=0.3
+		swing_time=0.42
+		harvest("Clay",3)
+	else: say("Cannot dig here")
+
+func excavate(cell_id,y):
+	if not world.earth.carve(cell_id,y): return false
+	for b in pieces.duplicate():
+		if b.kind!="Foundation" or not b in pieces: continue
+		var remaining=0
+		for foot in b.feet:
+			if not is_instance_valid(foot.post): continue
+			if world.earth.floor_at(foot.p)<foot.bottom-0.2:
+				foot.post.visible=false
+				foot.shape.disabled=true
+			else: remaining+=1
+		if remaining<2:
+			say("Foundation lost support!")
+			destroy(b)
+	return true
+
+func fire(b,target):
+	var from=b.pos+Vector3.UP*1.5
+	var offset=target.body.position+Vector3.UP-from
+	var lead=target.body.velocity
+	lead.y=0
+	var speed=5.8
+	var estimate=offset.length()/speed
+	for i in 3: estimate=clampf((offset+lead*estimate).length()/speed,0,1.35)
+	var dir=(offset+lead*estimate).normalized()
+	if dir.length()<0.1: dir=Vector3.FORWARD
+	b.barrel.position=Vector3.UP*1.5+dir*0.52
+	b.barrel.quaternion=Quaternion(Vector3.BACK,dir)
+	var ball=world.ball(world,from,Vector3.ONE*0.46,"ff5726")
+	ball.material_override.emission_enabled=true
+	ball.material_override.emission=Color(1,0.085,0.015)*1.8
+	var core=world.ball(ball,Vector3.ZERO,Vector3.ONE*0.76,"fff4ac")
+	core.material_override.emission_enabled=true
+	core.material_override.emission=Color(1,0.92,0.3)
+	var trail=world.beam(ball,Vector3.ZERO,-dir*1.9,0.21,"ff9a27")
+	trail.material_override.emission_enabled=true
+	trail.material_override.emission=Color(1,0.28,0.02)
+	shots.append({"body":ball,"v":dir*speed,"life":3.4,"source":b.node.get_rid(),"owner":b.home.owner})
+
+func advance_shots(dt):
+	for shot in shots.duplicate():
+		var p=shot.body.position
+		var dest=p+shot.v*dt
+		var ray=PhysicsRayQueryParameters3D.create(p,dest,1,[shot.source])
+		var hit=get_world_3d().direct_space_state.intersect_ray(ray)
+		shot.life-=dt
+		if hit:
+			for a in rules.players:
+				if hit.collider==a.body and a.id!=shot.owner: hurt(a,shot.v)
+		if hit or shot.life<=0:
+			shot.body.queue_free()
+			shots.erase(shot)
+		else: shot.body.position=dest
+
+func resource_for(id):
+	if id in [4,5]: return "Metal"
+	if id in STRUCTURES: return ["Timber","Clay","Timber","Stone","Timber"][FINISHES[finish_index]]
+	return "Timber"
+
+func make_guide():
+	for i in 3:
+		var arrow=Node3D.new()
+		stair_guide.add_child(arrow)
+		arrow.position=Vector3(0,0.64+i,2-2*i)
+		arrow.rotation.x=atan(0.5)
+		for side in [-1,1]:
+			var mark=world.box(arrow,Vector3(side*0.33,0,0),Vector3(0.95,0.07,0.17),"ffdf46")
+			mark.rotation.y=-side*0.67
+			mark.material_override.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	stair_guide.visible=false
+
+func foundation_height(p):
+	var top=-INF
+	for x in range(-3,4):
+		for z in range(-3,4):
+			var at_point=Vector3(p.x+x*0.999,p.y,p.z+z*0.999)
+			top=maxf(top,world.earth.floor_at(at_point))
+	return ceilf(top*20)/20.0
+
+func enough_room():
+	if selection not in [0,1,2,3,8,10,11]: return true
+	var width=3 if selection in [0,8,10] else 1
+	var depth=3 if selection in [0,8,10,11] else 0
+	for i in range(-width,width+1):
+		for j in range(-depth,depth+1):
+			var offset=Vector3(i,0,j)
+			if selection in [1,2,3]: offset.x*=3.0
+			if selection in [1,2,3,11]: offset=offset.rotated(Vector3.UP,(wall_turn if wall_turn>=0 else turn)*PI/2)
+			var p=cursor+offset*0.985
+			if world.shore_height(p)<p.y+0.3: continue
+			var cells=world.earth.columns.get(world.earth.tile(p),{})
+			var room=false
+			for y in cells:
+				if y<=p.y+0.1 and cells[y]>=p.y+2.85: room=true
+			if not room: return false
+	return true
+
+func snap_structure():
+	var wanted=Vector3(roundf(cursor.x),snap_height,roundf(cursor.z))
+	if selection==17:
+		var cell_id=world.earth.tile(wanted)
+		if world.earth.columns.has(cell_id):
+			wanted.x=cell_id.x*2+1
+			wanted.z=cell_id.y*2+1
+	var ground=world.earth.floor_at(wanted)
+	cursor=wanted
+	if selection==0:
+		cursor.y=foundation_height(wanted)
+		if level<0 and cursor.y>wanted.y+1.6: cursor.y=wanted.y
+		return
+	if level==0 and absf(ground-wanted.y)<2.8: cursor.y=ground
+	var best=INF
+	var result=cursor
+	var forward=Vector3.FORWARD.rotated(Vector3.UP,turn*PI/2)
+	for b in pieces:
+		if b.home.owner!=0: continue
+		var delta=flat_dist(b.pos,wanted)
+		if delta>10: continue
+		var sockets=[]
+		if selection in [1,2,3]:
+			if b.kind in ["Foundation","Deck"]:
+				for i in 4:
+					sockets.append(b.pos+Vector3.BACK.rotated(Vector3.UP,i*PI/2)*3)
+			elif b.kind in ["Wall","Window","Door"] and b.anchor==null:
+				sockets.append(b.pos+Vector3.UP*3)
+				for side in [-1,1]:
+					var end=b.pos+b.node.basis.x*3*side
+					if b.rotation%2==turn%2: sockets.append(end+b.node.basis.x*3*side)
+					else:
+						for d in [-1,1]: sockets.append(end+b.node.basis.z*3*d)
+		elif selection==10:
+			if b.kind in ["Wall","Window","Door"] and b.anchor==null:
+				for side in [-1,1]: sockets.append(b.pos+Vector3.UP*3+b.node.basis.z*side*3)
+			elif b.kind in ["Foundation","Deck"]:
+				sockets.append(b.pos+Vector3.UP*3)
+				for i in 4: sockets.append(b.pos+Vector3.BACK.rotated(Vector3.UP,i*PI/2)*6)
+			elif b.kind=="Stairs":
+				sockets.append(b.pos-b.node.basis.z*6+Vector3.UP*3)
+				sockets.append(b.pos+b.node.basis.z*6)
+		elif selection==11:
+			if b.kind in ["Deck","Foundation"]:
+				sockets.append(b.pos+forward*6)
+				sockets.append(b.pos-forward*6-Vector3.UP*3)
+			if b.kind=="Stairs":
+				var high=b.pos-b.node.basis.z*3+Vector3.UP*3
+				var low=b.pos+b.node.basis.z*3
+				sockets.append(high+forward*3)
+				sockets.append(low-forward*3-Vector3.UP*3)
+		elif selection==17 and b.kind=="Foundation":
+			for tile in b.panels: sockets.append(tile.pos)
+		elif selection in [7,8] and b.kind in ["Deck","Foundation"]:
+			sockets.append(b.pos)
+		for candidate in sockets:
+			var vertical=absf(candidate.y-wanted.y)
+			if vertical>1.55 and not (selection==11 and b.kind=="Stairs" and vertical<=3.1): continue
+			var score=flat_dist(wanted,candidate)
+			if score>3.15: continue
+			if selection in [1,2,3]:
+				if b.kind in ["Deck","Foundation"]:
+					if flat_dist(candidate,b.pos-forward*3)<0.1: score-=0.3
+			score+=vertical*0.34
+			if score<best:
+				best=score
+				result=candidate
+				if selection in [1,2,3]:
+					wall_turn=turn
+					if b.kind in ["Foundation","Deck"]:
+						wall_turn=posmod(roundi((candidate-b.pos).signed_angle_to(Vector3.BACK,Vector3.DOWN)/(PI/2)),4)
+					elif absf(candidate.y-b.pos.y)>2: wall_turn=b.rotation
+				anchored=true
+	cursor=Vector3(roundf(result.x),result.y,roundf(result.z))

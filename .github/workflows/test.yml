@@ -15,7 +15,7 @@ jobs:
       - name: Run game checks
         run: |
           set -eo pipefail
-          for suite in unit interactions valley workshop match full; do
+          for suite in unit interactions valley workshop mining match full; do
             timeout 300 "$RUNNER_TEMP/Godot_v4.7-stable_linux.x86_64" --headless --fixed-fps 60 --script "tests/$suite.gd" 2>&1 | tee "$RUNNER_TEMP/$suite.log"
             ! grep -E 'SCRIPT ERROR|^ERROR:' "$RUNNER_TEMP/$suite.log" || exit 1
             grep -q "${suite^^} PASS" "$RUNNER_TEMP/$suite.log"
