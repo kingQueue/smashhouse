@@ -14,6 +14,9 @@ var sky := Environment.new()
 var trees := []
 var earth=preload("res://excavation.gd").new()
 var deposits=[]
+var plants={}
+var stumps={}
+var camps=[]
 const WATER = -0.75
 
 func paint(hex: String) -> StandardMaterial3D:
@@ -141,11 +144,11 @@ func generate():
 	light(false)
 
 func light(night):
-	daylight.light_energy = 0.46 if night else 0.84
+	daylight.light_energy = 0.009 if night else 0.84
 	daylight.light_color = Color("8eaefc") if night else Color("ffe4bc")
-	sky.ambient_light_energy = 0.55 if night else 0.6
-	sky.background_energy_multiplier = 0.13 if night else 1.0
-	sky.fog_light_energy = 0.12 if night else 0.9
+	sky.ambient_light_energy = 0.045 if night else 0.6
+	sky.background_energy_multiplier = 0.003 if night else 1.0
+	sky.fog_light_energy = 0.003 if night else 0.9
 
 func wind(color,layer):
 	var mat=ShaderMaterial.new()
@@ -171,6 +174,7 @@ func fell(i):
 	var stump=Node3D.new()
 	add_child(stump)
 	stump.position=trees[i][0]
+	stumps[i]=stump
 	beam(stump,Vector3.ZERO,Vector3.UP*0.45,0.37,"67422b")
 	beam(stump,Vector3.UP*0.44,Vector3.UP*0.47,0.25,"e0ac6c")
 
@@ -255,6 +259,9 @@ func meadow():
 		for i in mm.instance_count:
 			var s=randf_range(0.65,1.35)
 			var p=clusters[i+((layer-3)*mm.instance_count if flower else 0)]
+			var cell=earth.tile(p)
+			if not plants.has(cell): plants[cell]=[]
+			plants[cell].append([mm,i,p])
 			var rot=Basis(Vector3.UP,i*1.7)*Basis(Vector3.FORWARD,0 if flower else (layer-1)*0.6)
 			mm.set_instance_transform(i,Transform3D(rot.scaled(Vector3.ONE*s),p+Vector3.UP*(0.35 if flower else 0.14)*s))
 		batch.multimesh=mm
@@ -354,6 +361,7 @@ func landscape():
 		var base=StaticBody3D.new()
 		add_child(base)
 		base.position=spot
+		camps.append(base)
 		decorate(base,"Campfire")
 		for i in 3:
 			var p=Vector3(0,0.19,1.84+i*0.32)
@@ -479,7 +487,7 @@ func bridge(body,length,surface,trim,style):
 	var ends=[]
 	for side in [-1,1]:
 		var edge=body.position+side*axis*length/2
-		ends.append(shore_height(edge+axis*side*0.04)>=WATER)
+		ends.append(absf(shore_height(edge)-WATER)<0.12 and shore_height(edge+axis*side*0.04)>=WATER)
 	for i in count:
 		var z=(i+0.5)*step-length/2
 		var a=deck_height(z-step/2,length,ends)
@@ -529,9 +537,6 @@ func decorate(body,kind):
 			box(body,Vector3(0.9,2.04,0),Vector3(0.31,0.46,0.31),"ffda78")
 			for y in [1.79,2.29]: box(body,Vector3(0.9,y,0),Vector3(0.43,0.09,0.43),"403730")
 			warm_light(body,Vector3(0.9,2.02,0))
-		"Fence":
-			for x in [-1.42,1.42]: box(body,Vector3(x,0.72,0),Vector3(0.2,1.44,0.2),brown,true)
-			for y in [0.42,1.05]: box(body,Vector3(0,y,0),Vector3(2.9,0.18,0.13),"a76a3b",true)
 		"Campfire":
 			for i in 9:
 				var p=Vector3(0.63,0.12,0).rotated(Vector3.UP,i*TAU/9)
@@ -641,3 +646,36 @@ void fragment(){ALBEDO=COLOR.rgb;ROUGHNESS=0.93;}"""
 	mat.shader=shader
 	mesh.surface_set_material(0,mat)
 	return mesh
+
+func clear_plants(p,radius):
+	for x in range(floori((p.x-radius)/2),floori((p.x+radius)/2)+1):
+		for z in range(floori((p.z-radius)/2),floori((p.z+radius)/2)+1):
+			var cell=Vector2i(x,z)
+			for plant in plants.get(cell,[]).duplicate():
+				var d=(plant[2]-p).abs()
+				if d.x>radius or d.z>radius or d.y>1: continue
+				plant[0].set_instance_transform(plant[1],Transform3D(Basis.IDENTITY,Vector3.DOWN*150))
+				plants[cell].erase(plant)
+
+func clear_cut(cell):
+	for plant in plants.get(cell,[]):
+		plant[0].set_instance_transform(plant[1],Transform3D(Basis.IDENTITY,Vector3.DOWN*150))
+	plants.erase(cell)
+	for i in trees.size():
+		if earth.tile(trees[i][0])!=cell: continue
+		var slot=tree_slots[i]
+		tree_batches[slot[0]].multimesh.set_instance_transform(slot[1],Transform3D(Basis.IDENTITY,Vector3.DOWN*150))
+		trees[i][2]=3
+		if stumps.has(i):
+			stumps[i].queue_free()
+			stumps.erase(i)
+	for rock in deposits.duplicate():
+		if earth.tile(rock.pos)!=cell: continue
+		rock.node.queue_free()
+		rock.model.queue_free()
+		boulders.erase(rock.pos)
+		deposits.erase(rock)
+	for camp in camps.duplicate():
+		if earth.tile(camp.position)==cell:
+			camp.queue_free()
+			camps.erase(camp)

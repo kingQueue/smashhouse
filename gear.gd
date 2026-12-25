@@ -1,0 +1,92 @@
+extends RefCounted
+
+static func create(w,b):
+	var n=b.node
+	if b.kind=="Dune buggy":
+		b.speed=0.0
+		b.wheels=[]
+		n.floor_snap_length=0.55
+		w.box(n,Vector3(0,0.58,0),Vector3(1.54,0.54,2.93),"27343a",true)
+		w.box(n,Vector3(0,0.89,-0.94),Vector3(1.56,0.36,1.17),"ee862a")
+		w.box(n,Vector3(0,0.8,1.14),Vector3(1.48,0.54,0.6),"d95821")
+		w.box(n,Vector3(0,0.97,0.48),Vector3(0.85,0.8,0.15),"49362a")
+		for x in [-0.74,0.74]:
+			for z in [-0.99,0.99]:
+				var wheel=Node3D.new()
+				n.add_child(wheel)
+				wheel.position=Vector3(x,0.48,z)
+				b.wheels.append(wheel)
+				var contact=CollisionShape3D.new()
+				contact.shape=SphereShape3D.new()
+				contact.shape.radius=0.48
+				contact.position=wheel.position
+				n.add_child(contact)
+				w.beam(wheel,Vector3.LEFT*0.24,Vector3.RIGHT*0.24,0.48,"23242a")
+				w.beam(wheel,Vector3.LEFT*0.255,Vector3.RIGHT*0.255,0.26,"a2afa9")
+				for i in 12:
+					var tread=w.box(wheel,Vector3.UP.rotated(Vector3.RIGHT,i*PI/6)*0.434,Vector3(0.47,0.095,0.15),"32373b")
+					tread.rotation.x=i*PI/6
+				w.beam(n,Vector3(x,0.85,z),Vector3(x,2.04,z*0.53),0.064,"354049")
+			w.beam(n,Vector3(x,2.04,-0.53),Vector3(x,2.04,0.53),0.065,"374349")
+			w.box(n,Vector3(x*0.7,0.9,-1.54),Vector3(0.34,0.18,0.07),"ffeb94")
+			w.box(n,Vector3(x*0.7,0.93,1.45),Vector3(0.29,0.13,0.06),"ff342a")
+		for z in [-0.53,0.53]: w.beam(n,Vector3(-0.74,2.04,z),Vector3(0.74,2.04,z),0.06,"39434a")
+		w.box(n,Vector3(0,0.53,-1.53),Vector3(1.85,0.14,0.17),"9aa5a9")
+		return
+	var tower=b.kind=="Guard tower"
+	b.height=4.52 if tower else 1.17
+	if tower:
+		for x in [-0.86,0.86]:
+			for z in [-0.86,0.86]:
+				w.box(n,Vector3(x,2.4,z),Vector3(0.22,4.8,0.22),"66422c",true)
+				w.beam(n,Vector3(x,0.2,z),Vector3(-x,3.32,z),0.09,"985731")
+			w.beam(n,Vector3(x,0.2,-0.86),Vector3(x,3.32,0.86),0.1,"ba753c")
+		w.box(n,Vector3(0,3.34,0),Vector3(2.46,0.23,2.46),"8e532f",true)
+		for i in 4:
+			var side=Vector3.BACK.rotated(Vector3.UP,i*PI/2)
+			w.box(n,side*1.06+Vector3.UP*3.8,Vector3(2.22,0.68,0.12),"c88c50",true).rotation.y=i*PI/2
+			n.get_child(-1).rotation.y=i*PI/2
+		for i in 5: w.box(n,Vector3.UP*(5.12+0.16*i),Vector3(2.64-i*0.47,0.18,2.64-i*0.47),"42747b",i==0)
+		w.box(n,Vector3.UP*3.91,Vector3(0.3,1.04,0.3),"513c36")
+	else:
+		w.box(n,Vector3.UP*0.44,Vector3(1.45,0.68,1.65),"99572b",true)
+		for x in [-0.76,0.76]:
+			w.beam(n,Vector3(x-0.12,0.5,0),Vector3(x+0.12,0.5,0),0.53,"403632")
+			w.beam(n,Vector3(x-0.14,0.5,0),Vector3(x+0.14,0.5,0),0.25,"cca24b")
+	b.barrel=Node3D.new()
+	n.add_child(b.barrel)
+	b.barrel.position=Vector3.UP*b.height
+	b.barrel.rotation.y=PI
+	if tower:
+		w.box(b.barrel,Vector3.ZERO,Vector3(0.16,0.16,1.56),"b07745")
+		for sign_x in [-1,1]:
+			w.beam(b.barrel,Vector3.BACK*0.51,Vector3.RIGHT*sign_x*0.79,0.065,"4f2922")
+			w.beam(b.barrel,Vector3.RIGHT*sign_x*0.79,Vector3.FORWARD*0.44,0.018,"f7e190")
+	else:
+		w.beam(b.barrel,Vector3.FORWARD*0.58,Vector3.BACK*1.32,0.39,"333e4a")
+		for z in [-0.48,0.13,1.2]: w.beam(b.barrel,Vector3.BACK*z,Vector3.BACK*(z+0.13),0.41,"e4a542")
+		w.beam(b.barrel,Vector3.BACK*1.33,Vector3.BACK*1.35,0.27,"151824")
+
+static func drive(g,dt,input):
+	var b=g.driving
+	var car=b.node
+	var target=-input.z*(19 if input.z<0 else 8)
+	if g.key(KEY_SPACE): b.speed=move_toward(b.speed,0,dt*36)
+	else: b.speed=move_toward(b.speed,target,dt*(14 if target else 9))
+	var steering=-input.x*dt*1.95*clampf(b.speed/4,-1,1)
+	car.rotate_y(steering)
+	var f=-car.basis.z
+	var v=f*b.speed
+	car.velocity=Vector3(v.x,car.velocity.y-22*dt,v.z)
+	car.move_and_slide()
+	if car.is_on_wall(): b.speed*=0.5
+	car.position.x=clampf(car.position.x,-244,244)
+	car.position.z=clampf(car.position.z,-244,244)
+	b.pos=car.position
+	for wheel in b.wheels: wheel.rotate_x(-b.speed*dt/0.48)
+	g.me.body.position=b.pos+Vector3.UP*0.77
+	g.me.body.velocity=car.velocity
+	g.me.model.rotation.y=car.rotation.y
+	g.me.model.scale.y=0.69
+	g.yaw+=steering
+	if g.world.submerged(b.pos): g.exit_buggy(true)

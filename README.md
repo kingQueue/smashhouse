@@ -11,8 +11,8 @@ Walk close to loose valuables to collect them. Press E at your door, then E near
 | Input | Action |
 | --- | --- |
 | Mouse wheel / 1–9 | Equip the next occupied slot or select a numbered slot. The bottom bar has five tools, empty hands and 20 cargo slots. |
-| Left click | Use equipped gear. Hands punch, or tackle during a sprint. The hammer breaks glass and damages buildings. |
-| E | Open a door or hatch, pick a lock, loot, disable an alarm, claim a cabin, deposit or board and exit a skiff. |
+| Left click | Use equipped gear. Hands punch, or tackle during a sprint. Swing an axe, shovel, pickaxe or hammer at structures to break glass and damage pieces. A hit pulses the crosshair and briefly kicks the camera. |
+| E | Open a door or hatch, pick a lock, loot, disable an alarm, claim a cabin, deposit or board and exit a skiff or buggy. |
 | Right-click | Drop selected cargo or a whole material stack. You have 1.75 seconds to move away before picking it up again. |
 | WASD, mouse, Shift, Ctrl | Move, look, sprint or sneak. |
 | Space | Jump on land, including during placement. Break glass before jumping through a window. Hold in water to swim forward and rise. Release to sink. |
@@ -25,6 +25,14 @@ Walk close to loose valuables to collect them. Press E at your door, then E near
 | Esc | Leave the current mode or pause and see controls. |
 | Enter after results | Start over in a fresh wilderness. |
 
+## Night raids and getaways
+
+Night begins with 7:30 left. Equip the flashlight with 2 and left-click to switch it on. Listen for footsteps in stereo. Sprinting carries farther, sneaking softens steps, and intervening walls muffle them.
+
+* In Traps, spend six metal on an automatic cannon or eight timber on a guard tower. Snap towers to the outside corners of your foundations or decks. Towers fire arrows. Cannons shoot slower, heavier rounds with extra knockback.
+* In Vehicles, spend eight metal on a dune buggy. Place it in a clear area. Press E nearby to enter or exit, W/S for forward and reverse, A/D to steer and Space to brake. Anyone can use a parked buggy. It carries the driver's regular inventory. The driver still needs to deposit stolen loot at home.
+* While placing pieces, check the yellow arrow and compass direction. Use R to rotate. Fence sections snap to either end, shorten at a drop and break where you excavate. The Gable roof has no chimney. The Flat roof extends a roofline. Both are walkable.
+
 ## Building and islands
 
 * Equip the axe. Within three meters of a tree, left-click three times, allowing each swing to finish. A felled tree gives eight timber.
@@ -32,15 +40,15 @@ Walk close to loose valuables to collect them. Press E at your door, then E near
 * Aim down with the shovel to dig a 2 m square shaft in 3 m steps. Once two cuts down, aim horizontally to tunnel under intact ground. Dig a room at least 6 m across, then place a foundation inside. Space gives a higher jump in excavations. Leave steps or stairs to exit deep shafts.
 * Use Decorations → Trapdoor over an open cut or on a foundation panel. Press E to open it, then dig through it. For a centered shaft, line up the panel with a square centered on odd grid coordinates. You can dig under enemy cabins. Removing three of four supports collapses a foundation and drops stored valuables.
 * Pieces snap to a 1 m grid. A level foundation sits on variable-length stilts. Aim at an edge to align a wall. Page Up lets you stack another wall or attach a Deck to either side of the wall top. Stairs snap end to end. The yellow arrows point uphill. There is no preset storey limit.
-* Rival foundations have a 12-meter exclusion radius. Foundations need 7 meters of separation. A new foundation includes a scoring chest. Building a detached deck or bridge does not claim land.
+* Rival foundations have a 12-meter construction exclusion radius. Bridges can cross a rival moat inside that radius while staying at least 3.25 m from the cabin center. Foundations need 7 meters of separation. A new foundation includes a scoring chest. Building a detached deck or bridge does not claim land.
 * For a second floor, choose Deck, press Page Up, aim above the foundation and click. This replaces the sloping roof. Add walls and a roof at that level. At ground level, place Stairs six meters from the center with the high end facing the upper deck. Floors are 3 meters tall.
 * Both lakes have an island and a skiff. Press E to board, steer with WASD and press E near land to step ashore.
-* Choose Bridge and point the long side toward the island. Place the first piece across the shore, then extend it from the end. Pieces shorten at the waterline. Choose Wall and aim near either long edge to snap a matching wall to a bridge section.
+* Choose Bridge and point the long side across a dug trench or toward the island. Place the first piece across the shore, then extend it from the end. Pieces shorten at the waterline. Choose Wall and aim near either long edge to snap a matching wall to a bridge section.
 * Sensors sound until disabled. Turrets lead moving targets. Sidestep after a shot leaves the barrel or take cover behind a wall. Carrying loot leaves it vulnerable during a five-second knockout.
 
 ## Development
 
-The approved design in GDD.md describes the target. This first build uses four directly harvested materials, a combined display chest, simplified breakable modules and animated knockdowns. The terrain includes two island lakes, a river and a rock arch. Starter buildings vary by player slot, with one additional abandoned property. Wildlife is decorative and moves on short local paths. The forest uses instancing and decorative trees without trunk collision. The minimap follows the player. Bots do not pilot boats or build bridges. Elevated construction checks support at placement. Full cascading structural failure on loss of a custom support is pending. Digging rebuilds nearby terrain chunks on dry land down to −60 m. Bots navigate on the surface and can get stuck in excavations. Bots use grid routes, local awareness and value-based decisions. Their planning, lockpicking, gathering and combat are simplified. The hiker mesh is generated with Blender using art/generate.py. The checked-in mesh data allows running without Blender. The alarm is a generated sound effect.
+The approved design in GDD.md describes the target. This first build uses four directly harvested materials, a combined display chest, simplified breakable modules and animated knockdowns. The terrain includes two island lakes, a river and a rock arch. Starter buildings vary by player slot, with one additional abandoned property. Wildlife is decorative and moves on short local paths. The forest uses instancing and decorative trees without trunk collision. The minimap follows the player. Bots do not drive, pilot boats or build bridges. The buggy uses arcade movement with collision and gravity. It has no independent suspension. Elevated construction checks support at placement. Full cascading structural failure on loss of a custom support is pending. Digging rebuilds nearby terrain chunks on dry land down to −60 m. Bots navigate on the surface and can get stuck in excavations. Bots use grid routes, local awareness and value-based decisions. Their planning, lockpicking, gathering and combat are simplified. The hiker mesh is generated with Blender using art/generate.py. The checked-in mesh data allows running without Blender. The alarm is a generated sound effect.
 
 Still in development are advanced architectural pieces, natural cave networks, richer stealth and bot behavior, localized structural fracture, active ragdolls and the full art and audio pass. Steam, multiplayer, voice features and synchronization tests belong to the later online release. Integrated graphics performance has not been validated.
 
@@ -54,6 +62,7 @@ godot --headless --fixed-fps 60 --script tests/interactions.gd
 godot --headless --fixed-fps 60 --script tests/valley.gd
 godot --headless --fixed-fps 60 --script tests/workshop.gd
 godot --headless --fixed-fps 60 --script tests/mining.gd
+godot --headless --fixed-fps 60 --script tests/forts.gd
 godot --headless --fixed-fps 60 --script tests/match.gd
 godot --headless --fixed-fps 60 --script tests/full.gd
 ```

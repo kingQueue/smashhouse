@@ -6,6 +6,12 @@ A third-person 3D physics party game for 2–4 competitors. Build homes in the w
 
 **First playable release** — One human plays a complete match against one to three strategic AI opponents. Online multiplayer follows. This document records nine rounds of design decisions, including the approved rules in section 6. Example values and test setups are illustrative.
 
+## Night raids and fortifications
+
+Near-dark nights reward flashlight use and listening for spatial footsteps. Sneaking reduces footstep volume and range. Tools can swing freely and damage structures. Provide brief camera and crosshair feedback on contact.
+
+Let bridges span excavations, including rival moats inside the usual exclusion zone. Keep the cabin footprint clear. Clear surface vegetation when digging through its support and under house floors. Fences follow endpoints and stop at drops. Mark orientation before placement. Hatches visibly hinge upward. Add walkable gabled, chimney-free and flat roof options, corner-mounted arrow towers, automatic cannons and a buildable single-driver dune buggy.
+
 ## Wilderness update
 
 Sprint at 10.4 m/s. Jump with an 8.5 m/s launch and 16.2 m/s² gravity. The flashlight draws into the hand. Start without timber and chop pines for construction materials. Homes have flags and owner map icons. Use a skiff or a bridge to reach buildable islands. Allow independent construction and multiple floors with a 12 m exclusion zone around rival foundations. The 12 m restriction supersedes the claim-only building rules below.
@@ -49,7 +55,7 @@ Event timing, frequency, warning cues and damage are tuning variables. Test for 
 
 **Ownership.** Placing a foundation claims surrounding land. Players may own multiple properties and build anywhere outside opposing claims. Rivals cannot build inside another player's territory. They can enter, steal and destroy. A player who loses every home can claim an abandoned cabin or continue without a home.
 
-**Construction.** Use the third-person camera while walking and placing pieces. Select thumbnails in Wood, Stone, Brick, Traps or Decorations. Clip bridges at the shore and snap walls onto either side. F removes a highlighted piece built by the player. Snap together foundations, floors, walls, roofs, windows, doors, stairs, ladders, balconies, trapdoors, secret passages, fences, gates, bridges and elevated platforms. Freely position furniture, decorations, hidden storage and defenses. Support wooden cabins, stone cottages, reinforced metal bunkers and treehouses.
+**Construction.** Use the third-person camera while walking and placing pieces. Select thumbnails in Wood, Stone, Brick, Traps, Decorations or Vehicles. Clip bridges at the shore and snap walls onto either side. F removes a highlighted piece built by the player. Snap together foundations, floors, walls, roofs, windows, doors, stairs, ladders, balconies, trapdoors, secret passages, fences, gates, bridges and elevated platforms. Freely position furniture, decorations, hidden storage and defenses. Support wooden cabins, stone cottages, reinforced metal bunkers and treehouses.
 
 **Destruction.** Damage occurs at the impact location. Component health and structural connections determine what breaks. Unsupported sections fall under gravity and can trigger further failures. Physical debris makes damage visible. A destroyed home releases its valuables onto the ground for anyone to collect.
 

@@ -26,14 +26,14 @@ func run():
 	cam.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	cam.environment.ambient_light_color=Color.WHITE
 	cam.environment.ambient_light_energy=0.47
-	var atlas=Image.create(192*10,144*7,false,Image.FORMAT_RGBA8)
-	for row in 7:
-		game.tab=mini(row,4)
-		var ids=game.catalog_items() if row<5 else (range(6) if row==5 else range(10))
+	var atlas=Image.create(192*11,144*8,false,Image.FORMAT_RGBA8)
+	for row in 8:
+		game.tab=5 if row==7 else mini(row,4)
+		var ids=game.catalog_items() if row<5 or row==7 else (range(6) if row==5 else range(10))
 		var style=game.MATERIALS[row] if row<3 else 0
 		for col in ids.size():
 			var obj
-			if row<5:
+			if row<5 or row==7:
 				var h={"pos":Vector3.ZERO,"owner":0,"style":style,"has_wing":false,"stash":[],"display":null,"door":null}
 				var b=game.part(h,game.BUILD[ids[col]],Vector3.ZERO,0)
 				obj=b.node

@@ -83,6 +83,7 @@ func _draw():
 	hotbar(g,cash)
 	if g.state in ["play","build"]:
 		draw_circle(Vector2(640,360),3,WHITE)
+		if g.impact>0: draw_arc(Vector2(640,360),10+14*(1-g.impact),0,TAU,32,Color(1.0,0.8,0.4,g.impact),3)
 		if g.removable!=null:
 			panel(512,395,256,36)
 			label("F   Remove "+g.removable.kind,512,419,16,GOLD,256)
@@ -104,7 +105,8 @@ func _draw():
 					panel(at.x-34,at.y-15,68,30)
 					label("UP" if tip>0 else "DOWN",at.x-34,at.y+5,14,GOLD if tip>0 else TEAL,68)
 			label("%s   /   %s     %d %s     Floor %d     %s"%[g.TABS[g.tab],g.BUILD[g.selection],g.COST[g.selection],g.resource_for(g.selection),g.level,"Click to build" if valid else "Cannot place here"],254,532,16,TEAL if valid else GOLD,772)
-			label("R   Rotate      PgUp / PgDn   Floor      RMB   Catalog      Esc   Exit",254,552,14,WHITE,772)
+			var rot=g.edge_turn if g.edge!=null else (g.wall_turn if g.wall_turn>=0 else g.turn)
+			label("Facing %s    /    R   Rotate      PgUp / PgDn   Floor      RMB   Catalog      Esc   Exit"%["North","West","South","East"][rot%4],254,552,14,WHITE,772)
 	if g.state=="pick":
 		panel(441,181,398,355)
 		var c=Vector2(640,340)
@@ -153,9 +155,10 @@ func hotbar(g,cash):
 		5: verb="Punch"
 		_: verb="Build" if g.selected_name in g.MATERIAL_NAMES else "Deposit"
 	var hint="LMB   "+verb if g.slot<6 else ("B   Build" if verb=="Build" else "E   Deposit")+"     RMB   Drop"
+	if g.driving!=null: hint="Driving   /   "+str(roundi(absf(g.driving.speed)*3.6))+" km/h"
 	if g.state=="build": hint="Space   Jump     F   Remove"
 	label(g.selected_name+"    /    "+hint,370,609,17,WHITE,525)
-	label("Wheel   Equip      B   Catalog      Esc   Exit" if g.state=="build" else "Wheel   Equip      B   Build      Esc   Help",910,609,15,TEAL)
+	if g.driving==null: label("Wheel   Equip      B   Catalog      Esc   Exit" if g.state=="build" else "Wheel   Equip      B   Build      Esc   Help",910,609,15,TEAL)
 	for i in 26:
 		var x=44+45*i+(14 if i>=6 else 0)
 		var active=i==g.slot
@@ -170,13 +173,14 @@ func hotbar(g,cash):
 		if i<9: label(i+1,x+6,639,10,TEAL)
 
 func card(i):
+	if game.tab<3: return Rect2(395+(i%3)*238,145+floori(i/3.0)*117,225,110)
 	return Rect2(395+(i%3)*238,147+floori(i/3.0)*152,225,141)
 
 func catalog_click(p):
 	if Rect2(1051,77,47,44).has_point(p):
 		game.close_catalog()
 		return
-	for t in 5:
+	for t in game.TABS.size():
 		if Rect2(187,154+t*62,184,52).has_point(p):
 			game.tab=t
 			return
@@ -201,12 +205,12 @@ func catalog():
 	rounded(Rect2(1051,77,47,44),Color("284346"),10)
 	label("×",1051,108,25,WHITE,47)
 	draw_line(Vector2(188,131),Vector2(1090,131),Color("426060"))
-	for i in 5:
+	for i in g.TABS.size():
 		var r=Rect2(187,154+i*62,184,52)
 		var selected=i==g.tab
 		rounded(r,TEAL if selected else (Color("355255") if r.has_point(mouse) else Color("20393c")),9)
 		label(g.TABS[i],207,r.position.y+33,18,INK if selected else WHITE)
-	label("SELECT A PIECE",191,509,13,TEAL)
+
 	label("R   Rotate",191,538,15)
 	label("PgUp / Dn   Floor",191,565,15)
 	label("Click   Build",191,592,15)
@@ -218,9 +222,9 @@ func catalog():
 		var p=rect.position
 		if hover: rounded(rect.grow(2),GOLD)
 		rounded(rect,Color("385657") if hover else Color("254145"),12)
-		thumb(g.tab,i,Rect2(p.x+44,p.y+1,137,103))
-		label(g.BUILD[id],p.x+13,p.y+124,16)
+		thumb(7 if g.tab==5 else g.tab,i,Rect2(p.x+58,p.y+1,109,82) if g.tab<3 else Rect2(p.x+44,p.y+1,137,103))
+		label(g.BUILD[id],p.x+13,rect.end.y-14,16)
 		var resource=g.resource_for(id)
 		var stack=g.supply(g.me,resource)
-		label("%d %s"%[g.COST[id],resource],p.x+149,p.y+124,13,GOLD if stack!=null and stack.count>=g.COST[id] else Color("ffae8c"))
+		label("%d %s"%[g.COST[id],resource],p.x+149,rect.end.y-14,13,GOLD if stack!=null and stack.count>=g.COST[id] else Color("ffae8c"))
 	label("Your view stays in third person while placing.    •    Right-click to change pieces.",191,637,15,TEAL)
