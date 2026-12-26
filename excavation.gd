@@ -53,11 +53,21 @@ func carve(c,base):
 		if base<cells[y] and base+RISE>y: return false
 	cells[base]=INF if base+RISE>=lower-0.15 else base+RISE
 	columns[c]=cells
+	refresh_chunks(c)
+	return true
+
+func restore(c,base):
+	if not columns.has(c) or not columns[c].has(base): return false
+	columns[c].erase(base)
+	if columns[c].is_empty(): columns.erase(c)
+	refresh_chunks(c)
+	return true
+
+func refresh_chunks(c):
 	var dirty={chunk(c):true}
 	for d in [Vector2i.RIGHT,Vector2i.LEFT,Vector2i.UP,Vector2i.DOWN]:
 		dirty[chunk(c+d)]=true
 	for ch in dirty: rebuild(ch)
-	return true
 
 func floor_at(p):
 	var c=tile(p)

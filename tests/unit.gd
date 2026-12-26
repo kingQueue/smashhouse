@@ -17,6 +17,8 @@ func _initialize():
 	assert(not r.take(b,h.stash))
 	assert(r.score(0)==700)
 	b.bag.clear()
+	assert(not r.take(b,h.stash))
+	r.left=450
 	assert(r.take(b,h.stash))
 	assert(r.score(0)==0 and r.score(1)==0)
 	assert(r.deposit(b,j))

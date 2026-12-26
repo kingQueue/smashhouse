@@ -32,7 +32,7 @@ func _draw():
 		label("P I N E   V A L L E Y     /     S O L O",92,143,16,TEAL)
 		label("SMASH",86,234,80)
 		label("HOUSE",86,307,80,GOLD)
-		label("Build a hideout. Rob your rivals.",92,365,21)
+		label("Build by day. Steal by night.",92,365,21)
 		label("Most wealth stored at 15:00 wins.",92,395,21)
 		label("PRESS   1   /   2   /   3      TO SET RIVALS",92,453,15,TEAL)
 		for i in 3:
@@ -123,7 +123,7 @@ func _draw():
 	if g.state=="pause":
 		panel(315,100,650,520)
 		label("FIELD GUIDE",361,165,34,GOLD)
-		var lines=["WASD    Move       Shift    Sprint       Space    Jump","Water    Space to rise, WASD to search below","Wheel    Equip       Left click    Use tool","E    Interact, deposit or board       Right click    Drop","Hands    Punch       Sprint + punch    Tackle","Q    Revive       H    Headlights       R    Reload","B    Build catalog       R    Rotate       Click    Place","F    Remove highlighted piece       PgUp/Dn    Floor","ESC    Resume"]
+		var lines=["WASD    Move       Shift    Sprint       Ctrl    Bush disguise","Water    Space to rise, WASD to search below","Wheel    Equip       Left click    Use tool or fill with clay","E    Interact, deposit or board       Right click    Drop","Hands    Punch       Sprint + punch    Tackle","Q    Revive       H    Headlights       R    Reload","B    Build catalog       R    Rotate       Click    Place","F    Remove highlighted piece       PgUp/Dn    Floor","ESC    Resume"]
 		for i in lines.size(): label(lines[i],361,219+42*i,18,TEAL if i==8 else WHITE)
 	if g.state=="end":
 		panel(300,218,680,268)
@@ -155,6 +155,7 @@ func hotbar(g,cash):
 		5: verb="Punch"
 		_: verb="Build" if g.selected_name in g.MATERIAL_NAMES else "Deposit"
 	var hint="LMB   "+verb if g.slot<6 else ("B   Build" if verb=="Build" else "E   Deposit")+"     RMB   Drop"
+	if g.selected_name=="Clay": hint="LMB   Fill dirt     RMB   Drop"
 	if g.selected_name in g.supplies.EXTRA and g.slot-6<g.me.bag.size():
 		match g.selected_name:
 			"Shotgun": hint="%d / 2   LMB Fire   R Reload"%g.me.bag[g.slot-6].loaded
@@ -162,6 +163,7 @@ func hotbar(g,cash):
 			"Rocket launcher": hint="LMB   Fire once"
 			"Lockpick set": hint="LMB   Bypass lock"
 			"Shells": hint="LMB   Reload"
+	if g.sneak: hint="Bush    /    "+hint
 	if g.driving!=null: hint="Driving   /   %d km/h    Lights %s"%[roundi(absf(g.driving.speed)*3.6),"ON" if g.driving.lamps[0][0].visible else "OFF"]
 	if g.state=="build": hint="Space   Jump     F   Remove"
 	label(hint if g.driving!=null else g.selected_name+"    /    "+hint,370,609,17,WHITE,525)

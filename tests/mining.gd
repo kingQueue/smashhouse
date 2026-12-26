@@ -23,12 +23,12 @@ func run():
 		for rock in g.world.deposits:
 			if rock.ore!=ore: continue
 			p.position=rock.pos+Vector3.BACK*2
-			for i in 3:
+			for i in g.world.rock_hits(rock.size):
 				a.cool=0
 				click(g)
 			assert(rock not in g.world.deposits)
 			break
-	assert(g.supply(a,"Stone").count==8 and g.supply(a,"Metal").count==8)
+	for kind in ["Stone","Metal"]: assert(g.supply(a,kind).count in range(6,10))
 	p.position=Vector3(1,0,3)
 	g.drop(p.position,g.treasure(3))
 	g.collect_nearby(a)
@@ -44,7 +44,7 @@ func run():
 	g.pitch=-0.7
 	a.cool=0
 	click(g)
-	assert(g.supply(a,"Clay").count==3)
+	assert(g.supply(a,"Clay").count in [2,3])
 	assert(g.world.earth.surface_at(Vector3.ONE)==-3)
 	assert(g.excavate(Vector2i.ZERO,-6))
 	assert(g.excavate(Vector2i.RIGHT,-6))
@@ -138,7 +138,7 @@ func run():
 	await physics_frame
 	await physics_frame
 	g.fire(turret,a)
-	assert(g.shots[0].v.x>0 and g.shots[0].v.length()<6)
+	assert(g.shots[0].v.x>0 and is_equal_approx(g.shots[0].v.length(),24))
 	p.position.x-=4
 	await physics_frame
 	for i in 220: g.advance_shots(1.0/60)

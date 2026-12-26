@@ -7,9 +7,15 @@ static func create(w,b):
 		b.speed=0.0
 		b.wheels=[]
 		n.floor_snap_length=0.55
+		n.collision_mask|=4
+		var cage=CollisionShape3D.new()
+		cage.shape=BoxShape3D.new()
+		cage.shape.size=Vector3(1.52,1.18,1.53)
+		cage.position=Vector3.UP*1.43
+		n.add_child(cage)
 		w.box(n,Vector3(0,0.58,0),Vector3(1.54,0.54,2.93),"27343a",true)
-		w.box(n,Vector3(0,0.89,-0.94),Vector3(1.56,0.36,1.17),"ee862a")
-		w.box(n,Vector3(0,0.8,1.14),Vector3(1.48,0.54,0.6),"d95821")
+		w.box(n,Vector3(0,0.89,-0.94),Vector3(1.56,0.36,1.17),"ee862a",true)
+		w.box(n,Vector3(0,0.8,1.14),Vector3(1.48,0.54,0.6),"d95821",true)
 		w.box(n,Vector3(0,0.97,0.48),Vector3(0.85,0.8,0.15),"49362a")
 		for x in [-0.74,0.74]:
 			for z in [-0.99,0.99]:
@@ -99,8 +105,8 @@ static func drive(g,dt,input):
 	car.move_and_slide()
 	for i in car.get_slide_collision_count():
 		var contact=car.get_slide_collision(i)
-		if absf(contact.get_normal().y)<0.6 and absf(b.speed)>4:
-			g.crash(contact.get_collider(),v)
+		if absf(b.speed)>4 and (absf(contact.get_normal().y)<0.7 or contact.get_collider().collision_layer&4):
+			g.crash(contact.get_collider(),v,contact.get_collider_shape_index())
 	if car.is_on_wall(): b.speed*=0.5
 	car.position.x=clampf(car.position.x,-244,244)
 	car.position.z=clampf(car.position.z,-244,244)

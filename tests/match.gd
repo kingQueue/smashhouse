@@ -25,6 +25,8 @@ func run():
 	me.bag.append(game.treasure(3))
 	assert(game.rules.deposit(me,h))
 	assert(game.rules.score(0)==700)
+	assert(not game.rules.take(rival,h.stash))
+	game.rules.left=450
 	assert(game.rules.take(rival,h.stash))
 	assert(game.rules.score(0)==0 and game.rules.score(1)==0)
 	assert(game.rules.deposit(rival,game.rules.homes[1]))

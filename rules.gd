@@ -29,7 +29,17 @@ func deposit(a,h):
 		moved = true
 	return moved
 
+func night():
+	return left>0 and left<=DURATION/2.0
+
+func may_take(a,owner):
+	return owner<0 or owner==a.id or night()
+
 func take(a,items):
+	for h in homes:
+		if is_same(h.stash,items) and not may_take(a,h.owner): return false
+	for player in players:
+		if is_same(player.bag,items) and not may_take(a,player.id): return false
 	if left <= 0 or a.down > 0 or a.bag.size()>=LIMIT or items.is_empty(): return false
 	a.bag.append(items.pop_back())
 	return true

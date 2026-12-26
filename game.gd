@@ -37,6 +37,7 @@ var notice = ""
 var notice_time = 0.0
 var action = {}
 var sneak = false
+var bush=MeshInstance3D.new()
 var lock
 var angle = 0.0
 var target_angle = 0.0
@@ -83,7 +84,7 @@ var nav = AStarGrid2D.new()
 var nav_dirty = true
 var cave = Vector3(-38,0,5)
 var bots = 3
-var start_points = [Vector3(-22,0,22),Vector3(22,0,-22),Vector3(-22,0,-22),Vector3(22,0,22)]
+var start_points = World.STARTS
 
 func _ready():
 	glow.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -130,8 +131,8 @@ func _ready():
 		var arch=world.stone(rock_pos,Vector3(3.8,3.8,6),false)
 		arch.rotation.y=0
 		arch.create_trimesh_collision()
-	cam.position = Vector3(-31,6,35)
-	cam.look_at(Vector3(-22,1.6,22))
+	cam.position = start_points[0]+Vector3(-7,6,13)
+	cam.look_at(start_points[0]+Vector3.UP*1.6)
 	preview = world.box(self,Vector3.ZERO,Vector3.ONE,"72ffd0")
 	preview.visible = false
 	preview.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -184,6 +185,9 @@ func start(count):
 		h.stash.clear()
 		refresh(h)
 	me = rules.players[0]
+	me.body.add_child(bush)
+	bush.visible=false
+	bush.mesh=world.shrub_mesh
 	supplies.populate(self)
 	supplies.start_audio(self)
 	state = "play"
@@ -207,11 +211,11 @@ func supply(a,resource="Timber"):
 		if item.title==resource: return item
 	return null
 
-func drop(p,item,owner=-1):
+func drop(p,item,owner=-1,protected_owner=-1):
 	var obj=item_model(item)
 	world.add_child(obj)
 	obj.position=p
-	drops.append({"pos":p,"item":item,"node":obj,"owner":owner,"until":elapsed+1.75})
+	drops.append({"pos":p,"item":item,"node":obj,"owner":owner,"protected_owner":protected_owner,"until":elapsed+1.75})
 
 func item_model(item):
 	if item.title in supplies.EXTRA: return supplies.model(world,item.title)
@@ -249,7 +253,7 @@ func item_model(item):
 	return obj
 
 func pickup(a,d):
-	if not d in drops: return
+	if not d in drops or not rules.may_take(a,d.protected_owner): return
 	if d.owner==a.id and elapsed<d.until: return
 	if a!=me and d.item.title in supplies.EXTRA and d.item.value==0: return
 	if (d.item.title in MATERIAL_NAMES or d.item.title=="Shells") and supply(a,d.item.title)!=null: supply(a,d.item.title).count += d.item.count
@@ -489,7 +493,7 @@ func destroy(b):
 	if b==h.door: h.door = null
 	if b==h.display:
 		h.display = null
-		while h.stash.size()>0: drop(h.pos,h.stash.pop_back())
+		while h.stash.size()>0: drop(h.pos,h.stash.pop_back(),-1,h.owner)
 	if b.kind=="Foundation":
 		for other in pieces.duplicate():
 			var above=other.pos.y-b.pos.y
@@ -513,7 +517,7 @@ func key(k):
 func _input(e):
 	if state in ["play","build"] and e is InputEventMouseMotion:
 		yaw -= e.relative.x*0.003
-		pitch = clampf(pitch-e.relative.y*0.003,-1.12,0.16)
+		pitch = clampf(pitch-e.relative.y*0.003,-1.53,1.53)
 	if e is InputEventMouseButton and e.pressed:
 		if state=="catalog" and e.button_index==1:
 			hud.catalog_click(e.position)
@@ -612,7 +616,9 @@ func camera_update():
 		cam.rotate_object_local(Vector3.RIGHT,impact*0.032*sin(impact*9))
 		cam.translate_object_local(Vector3(0,0.035*impact,0.12*impact))
 	indicator.visible=state=="build" and selection!=11
-	me.model.visible = cam.position.distance_to(focus)>0.78
+	var clear_view=cam.position.distance_to(focus)>0.78 and absf(pitch)<1.26
+	bush.visible=sneak and clear_view
+	me.model.visible=clear_view and not sneak
 	stair_guide.visible=state=="build" and selection==11
 	if state=="build":
 		var aim=-cam.global_basis.z
@@ -694,7 +700,7 @@ func closest_action():
 		var own = h.owner==0
 		match b.kind:
 			"Display":
-				prompt = "E   Deposit valuables" if own else ("E   Claim cabin" if h.owner==-1 else "E   Steal   ·   %d items"%h.stash.size())
+				prompt = "E   Deposit valuables" if own else ("E   Claim cabin" if h.owner==-1 else "Theft opens at nightfall" if not rules.night() else "E   Steal   ·   %d items"%h.stash.size())
 			"Door":
 				prompt = "E   Close door" if b.open else ("E   Open" if own or not b.locked else "E   Pick lock   /   Hammer to break")
 			"Alarm": prompt = "E   Reset alarm" if own else "E   Disable alarm"
@@ -733,6 +739,7 @@ func interact():
 					say("Cabin claimed")
 				elif h.owner==0:
 					say("Banked at home" if rules.deposit(me,h) else "Find gold to deposit")
+				elif not rules.night(): say("Stealing unlocks at nightfall")
 				else: say("Stolen! Take it home." if rules.take(me,h.stash) else "Empty display or pack full")
 				refresh(h)
 			"Trapdoor": door(b,not b.open)
@@ -767,7 +774,7 @@ func hurt(a,dir,damage=1):
 		a.down=5
 		for i in a.bag.size():
 			var offset=Vector3.BACK.rotated(Vector3.UP,i*2.4)*(0.25+0.03*i)
-			drop(a.body.position+offset,a.bag[i],a.id)
+			drop(a.body.position+offset,a.bag[i],a.id,a.id)
 		a.bag.clear()
 		if a==me:
 			select_slot(5)
@@ -782,7 +789,7 @@ func hit_structure():
 	var aim=Vector3.FORWARD.rotated(Vector3.RIGHT,pitch).rotated(Vector3.UP,yaw)
 	var query=PhysicsRayQueryParameters3D.create(origin,origin+aim*3.45,1,[me.body.get_rid()])
 	var hit=get_world_3d().direct_space_state.intersect_ray(query)
-	if slot in [0,3,4] and (not hit or hit.collider.collision_layer&2):
+	if pitch<=0.1 and slot in [0,3,4] and (not hit or hit.collider.collision_layer&2):
 		query.to=origin+Vector3.FORWARD.rotated(Vector3.UP,yaw)*3.2
 		hit=get_world_3d().direct_space_state.intersect_ray(query)
 	if not hit: return false
@@ -854,7 +861,7 @@ func decide(a):
 			if cash==0 or h.display==null: continue
 			value = 2000-distance
 		elif h.owner==-1: value = 480-distance
-		elif rules.score(h.owner)>0 and h.display!=null:
+		elif rules.night() and rules.score(h.owner)>0 and h.display!=null:
 			value = 300+minf(350,rules.score(h.owner)*0.3)-distance*4
 			if h.door!=null and not h.door.open: value-=65
 			if h.alarm: value-=150
@@ -867,6 +874,7 @@ func decide(a):
 			best=value
 			goal={"h":h,"pos":h.pos+Vector3.BACK}
 	for d in drops:
+		if not rules.may_take(a,d.protected_owner): continue
 		var dist = d.pos.distance_to(p)
 		if dist>43 or d.item.value<=0 or a.bag.size()>=20: continue
 		var value = d.item.value-dist*6
@@ -949,7 +957,7 @@ func bot_move(a):
 				if h.door!=null and h.door.open: door(h.door,false)
 				fortify(a,h)
 			else:
-				if rules.take(a,h.stash) and h.owner==0: say(a.title+" stole from your home!")
+				if rules.night() and rules.take(a,h.stash) and h.owner==0: say(a.title+" stole from your home!")
 				a.memory.append(h.pos)
 			refresh(h)
 			a.brain=0
@@ -1060,12 +1068,14 @@ func defenses(dt):
 				a.body.velocity.y=13
 				a.shield=1
 			if h.disabled: continue
+			if a==me and sneak and not h.alarm and v.length()>5: continue
 			if b.kind=="Alarm" and v.length()<5:
 				h.alarm=true
 				if a==me: say("ALARM   /   Press E at the red sensor to disable",0.6)
 			if b.kind in ["Cannon","Guard tower"] and v.length()<23 and elapsed>=b.get("reload",0):
 				var trace=PhysicsRayQueryParameters3D.create(b.pos+Vector3.UP*b.height,a.body.position+Vector3.UP,1,[b.node.get_rid()])
-				if get_world_3d().direct_space_state.intersect_ray(trace).get("collider")==a.body:
+				var seen=get_world_3d().direct_space_state.intersect_ray(trace).get("collider")
+				if seen==a.body or (a==me and driving!=null and seen==driving.node):
 					fire(b,a)
 					b.reload=elapsed+(2.1 if b.kind=="Cannon" else 1.12)
 			if b.kind=="Turret" and v.length()<15 and elapsed>=b.get("reload",0) and (h.alarm or v.length()<10):
@@ -1111,14 +1121,14 @@ func _physics_process(dt):
 	if before>450 and rules.left<=450:
 		world.light(true)
 		supplies.dusk(self)
-		say("Nightfall    /    H for headlights" if driving!=null else "Nightfall    /    2 then left-click for light")
+		say("Night raids open    /    H for headlights" if driving!=null else "Night raids open    /    2 then left-click for light")
 	if before>60 and rules.left<=60: say("Final minute! All properties revealed.",5)
 	if event_index<4 and elapsed>=150*(event_index+1):
 		event(events[event_index])
 		event_index+=1
 	notice_time-=dt
 	impact=maxf(0,impact-dt*6)
-	sneak=state=="play" and key(KEY_CTRL)
+	sneak=state=="play" and me.down<=0 and driving==null and riding==null and not world.submerged(me.body.position) and key(KEY_CTRL)
 	if state=="pick":
 		angle=clampf(angle+input_dir().x*dt*2.4,-PI,PI)
 		if not lock in pieces or lock.pos.distance_to(me.body.position)>3: state="play"
@@ -1261,6 +1271,7 @@ func use_tool():
 		_:
 			if selected_name in supplies.EXTRA and selected_name!="Sunken crown":
 				supplies.use(self,me.bag[slot-TOOLS.size()])
+			elif selected_name=="Clay": backfill()
 			elif selected_name in MATERIAL_NAMES: open_catalog()
 			else: interact()
 	if slot in [0,2,4] and me.cool>0: impact=1
@@ -1277,7 +1288,7 @@ func hands(dt):
 	carried.rotation.z=-0.32 if slot<TOOLS.size() else 0.0
 	carried.rotation.x=pitch-target if selected_name in ["Shotgun","Rocket launcher"] else 0.0
 	target=lerpf(target,1.54+pitch,draw_amount)
-	arm.rotation.x=target+sin(swing_time/0.42*PI)*1.1
+	arm.rotation.x=target+sin(swing_time/0.42*PI)*(1.1+pitch*0.79)
 	held.rotation.x=pitch-arm.rotation.x
 	lamp.global_position=held.to_global(Vector3.FORWARD*0.48)
 	lamp.rotation=Vector3(pitch,yaw,0)
@@ -1354,7 +1365,7 @@ func chop(a):
 	for i in world.trees.size():
 		var tree=world.trees[i]
 		var d=tree[0].distance_to(a.body.position)
-		if tree[2]<3 and d<best:
+		if tree[2]<world.tree_hits(tree) and d<best:
 			index=i
 			best=d
 	if index<0:
@@ -1369,15 +1380,26 @@ func chop(a):
 		swing_time=0.42
 		var v=tree[0]-a.body.position
 		a.model.rotation.y=atan2(-v.x,-v.z)
-	tree[2]+=1
-	if tree[2]<3:
-		if a==me: say("Tree   /   %d of 3 chops"%tree[2])
+	damage_tree(index,1,a)
+
+func damage_tree(index,damage,a=null):
+	var tree=world.trees[index]
+	var hits=world.tree_hits(tree)
+	if tree[2]>=hits: return
+	tree[2]=mini(hits,tree[2]+damage)
+	if tree[2]<hits:
+		if a==me: say("Tree   /   %d of %d chops"%[tree[2],hits])
 		return
 	supplies.remember_tree(world,index,elapsed)
 	world.fell(index)
-	if supply(a)!=null: supply(a).count+=8
-	else: a.bag.append(wood(8))
-	if a==me: say("Tree felled   +8 timber")
+	yield_material(a,tree[0],"Timber",hits)
+
+func yield_material(a,p,resource,hits):
+	var count=randi_range(3*hits-3,3*hits)
+	if a==null: drop(p,{"title":resource,"count":count,"value":0})
+	elif a==me: harvest(resource,count)
+	elif supply(a,resource)!=null: supply(a,resource).count+=count
+	else: a.bag.append({"title":resource,"count":count,"value":0})
 
 func steer(dt,direction=input_dir()):
 	var move=direction.rotated(Vector3.UP,yaw)
@@ -1669,7 +1691,7 @@ func collect_nearby(a):
 	if a.down>0 or (a==me and (riding!=null or driving!=null)): return
 	var p=a.body.position
 	for d in drops.duplicate():
-		if p.distance_squared_to(d.pos)>2.8: continue
+		if p.distance_squared_to(d.pos)>2.8 or not rules.may_take(a,d.protected_owner): continue
 		if a.bag.size()>=Rules.LIMIT and (d.item.value>0 or supply(a,d.item.title)==null): continue
 		var ray=PhysicsRayQueryParameters3D.create(p+Vector3.UP,d.pos+Vector3.UP*0.65,1,[a.body.get_rid()])
 		if get_world_3d().direct_space_state.intersect_ray(ray).is_empty(): pickup(a,d)
@@ -1698,15 +1720,14 @@ func mine():
 	swing_time=0.42
 	hit_rock(me,target)
 
-func hit_rock(a,target):
-	a.cool=0.42
-	target.hp-=1
+func hit_rock(a,target,damage=1):
+	if a!=null: a.cool=0.42
+	target.hp-=damage
 	if target.hp>0:
 		target.model.scale*=0.93
 		if a==me: say("%s   /   %d more strikes"%["Metal ore" if target.ore else "Stone",target.hp])
 		return
-	if a==me: harvest("Metal" if target.ore else "Stone",8)
-	else: a.bag.append({"title":"Metal","count":8,"value":0})
+	yield_material(a,target.pos,"Metal" if target.ore else "Stone",world.rock_hits(target.size))
 	supplies.remember_rock(target,elapsed)
 	world.deposits.erase(target)
 	world.boulders.erase(target.pos)
@@ -1718,19 +1739,75 @@ func dig():
 	if me.cool>0: return
 	var origin=me.body.position+Vector3.UP*1.42
 	var dir=Vector3.FORWARD.rotated(Vector3.RIGHT,pitch).rotated(Vector3.UP,yaw)
-	var ray=PhysicsRayQueryParameters3D.create(origin,origin+dir*5.6,1,[me.body.get_rid()])
+	var ray=PhysicsRayQueryParameters3D.create(origin,origin+dir*(7.5 if pitch>0.7 else 5.6),1,[me.body.get_rid()])
 	var hit=get_world_3d().direct_space_state.intersect_ray(ray)
 	if not hit or (hit.collider.collision_layer&2)==0:
-		say("Aim the shovel down at soil or into a rock face")
+		say("Aim at soil, a tunnel wall or the ceiling")
 		return
 	var point=hit.position+dir*0.055
 	var base=floori(point.y/3.0)*3
-	if (absf(hit.normal.y)<0.6 or point.y>me.body.position.y+0.6) and pitch>-0.62: base=roundi(me.body.position.y/3)*3
+	if absf(hit.normal.y)<0.6 and absf(pitch)<0.62: base=roundi(me.body.position.y/3)*3
+	var thickness=clampf(world.shore_height(point)-base,0.1,3.0)
 	if excavate(world.earth.tile(point),base):
 		me.cool=0.3
 		swing_time=0.42
-		harvest("Clay",3)
+		harvest("Clay",randi_range(maxi(1,ceili(thickness)-1),ceili(thickness)))
 	else: say("Cannot dig here")
+
+func backfill():
+	var clay=supply(me,"Clay")
+	if clay==null or me.cool>0: return
+	var p=me.body.position
+	var origin=p+Vector3.UP*1.4
+	var aim=Vector3.FORWARD.rotated(Vector3.RIGHT,pitch).rotated(Vector3.UP,yaw)
+	var space=get_world_3d().direct_space_state
+	var ray=PhysicsRayQueryParameters3D.create(origin,origin+aim*8,1,[me.body.get_rid()])
+	var hit=space.intersect_ray(ray)
+	if not hit or (hit.collider.collision_layer&2)==0:
+		say("Aim at an excavated floor or wall")
+		return
+	var point=hit.position-aim*.05
+	var id=world.earth.tile(point)
+	var base=floori(point.y/3)*3
+	var cells=world.earth.columns.get(id,{})
+	if not cells.has(base):
+		say("Aim inside a dug square")
+		return
+	var center=Vector3(id.x*2+1,base,id.y*2+1)
+	var top=base+3.0
+	if is_inf(cells[base]):
+		top=-INF
+		for corner in world.earth.corners(id): top=maxf(top,corner.y)
+	var lift=world.earth.tile(p)==id and absf(p.y-base)<0.22 and pitch< -1.18
+	var check=PhysicsShapeQueryParameters3D.new()
+	check.shape=BoxShape3D.new()
+	check.shape.size=Vector3(1.96,maxf(.03,top-base-.04),1.96)
+	check.transform=Transform3D(Basis.IDENTITY,center+Vector3.UP*(top-base)/2)
+	if lift: check.exclude=[me.body.get_rid()]
+	if space.intersect_shape(check,1):
+		say("Clear that square first")
+		return
+	var dest=Vector3(p.x,world.shore_height(p) if is_inf(cells[base]) else top,p.z)+Vector3.UP*.12
+	if lift:
+		if not is_inf(cells[base]) and not cells.has(base+3):
+			say("Dig overhead before filling under your feet")
+			return
+		if me.body.test_move(me.body.global_transform,dest-p):
+			say("No headroom above")
+			return
+	if not world.earth.restore(id,base): return
+	if lift:
+		me.body.position=dest
+		me.body.velocity.y=0
+	nav_dirty=true
+	me.cool=.32
+	impact=1
+	swing_time=.42
+	clay.count-=1
+	if clay.count==0:
+		me.bag.erase(clay)
+		select_slot(2)
+	say("Filled one square   /   %d clay left"%clay.count)
 
 func excavate(cell_id,y):
 	if not world.earth.carve(cell_id,y): return false
@@ -1770,7 +1847,7 @@ func fire(b,target):
 	var offset=target.body.position+Vector3.UP-from
 	var lead=target.body.velocity
 	lead.y=0
-	var speed=11.0 if b.kind=="Guard tower" else (9.6 if b.kind=="Cannon" else 5.8)
+	var speed=32.0 if b.kind=="Guard tower" else (30.0 if b.kind=="Cannon" else 24.0)
 	var estimate=offset.length()/speed
 	for i in 3: estimate=clampf((offset+lead*estimate).length()/speed,0,1.35)
 	var dir=(offset+lead*estimate).normalized()
@@ -1807,6 +1884,12 @@ func advance_shots(dt):
 		shot.life-=dt
 		if hit and shot.get("rocket",false): supplies.explode(self,hit)
 		elif hit:
+			if shot.get("heavy",false):
+				for part_hit in pieces:
+					if part_hit.node==hit.collider and part_hit.kind in ["Dune buggy","Wall","Window","Door","Passage"]:
+						destroy(part_hit)
+						break
+				if driving!=null and hit.collider==me.body: destroy(driving)
 			for a in rules.players:
 				if hit.collider==a.body and a.id!=shot.owner:
 					hurt(a,shot.v)
@@ -2042,14 +2125,29 @@ func trim_fence(piece,cell_id):
 		section.built=piece.built
 	destroy(piece)
 
-func crash(collider,v):
+func crash(collider,v,shape_index=-1):
 	if crash_time>0: return
 	crash_time=0.32
 	impact=1.0
 	for device in Input.get_connected_joypads(): Input.start_joy_vibration(device,.6,.95,.26)
+	var damage=2 if v.length()>12 else 1
+	if collider==world.trunk_body and shape_index>=0:
+		damage_tree(shape_index,damage)
+		return
+	for rock in world.deposits:
+		if rock.node==collider:
+			hit_rock(null,rock,damage)
+			return
+	for animal in world.wildlife:
+		if animal.contact==collider:
+			animal.hp-=damage
+			animal.bumped=elapsed
+			animal.kick=v.normalized()*2.6
+			if animal.hp<=0: animal.contact.collision_layer=0
+			return
 	for a in rules.players:
 		if a==me or a.body!=collider or a.shield>0 or a.down>0: continue
-		hurt(a,v,2 if v.length()>12 else 1)
+		hurt(a,v,damage)
 		a.push=v.normalized()*clampf(v.length()*1.6,10,27)
 		a.body.velocity.y=5.5
 

@@ -26,7 +26,8 @@ func run():
 			a.cool=0
 			g.chop(a)
 			assert(g.world.trees[tree][2]==i+1)
-	assert(g.supply(a).count==24)
+	assert(g.supply(a).count in range(18,28))
+	g.harvest("Timber",12)
 	g.select_slot(1)
 	g.use_tool()
 	assert(g.lamp.visible)

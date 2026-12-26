@@ -6,9 +6,13 @@ A third-person 3D physics party game for 2–4 competitors. Build homes in the w
 
 **First playable release** — One human plays a complete match against one to three strategic AI opponents. Online multiplayer follows. This document records nine rounds of design decisions, including the approved rules in section 6. Example values and test setups are illustrative.
 
+## Wilderness and night theft
+
+Separate player spawns by over 120 meters. Permit theft only after dark, including loot spilled by knockout or the destruction of a display. Match the crouch disguise to natural shrubbery. Unalerted defenses only detect a disguised player within 5 m. Size determines the hits and randomized yields of timber, stone and ore. Clay restores excavations one cell at a time. Allow near-vertical tool aim, overhead mining and raising the floor under the player.
+
 ## Outposts and scavenging
 
-Build freestanding towers with climbable ladders and six-meter upper platforms. Link them by elevated bridges or decks. Build warm light posts or directional floodlights. H controls buggy headlights. Fast car impacts cause damage, knockback, driver camera shake and controller rumble. Cannon shots travel 20% faster. Mix quieter footsteps with a daytime instrumental, a stealth instrumental and nighttime crickets.
+Build freestanding towers with climbable ladders and six-meter upper platforms. Link them by elevated bridges or decks. Build warm light posts or directional floodlights. H controls buggy headlights. Fast car impacts cause damage, knockback, driver camera shake and controller rumble. Fast cannon rounds destroy any wall or buggy they strike. Buggies also collide with and damage trees, rocks and wildlife. Mix quieter footsteps with a daytime instrumental, a stealth instrumental and nighttime crickets.
 
 Cabins can contain rare equipment and parked cars. A two-shot shotgun reloads with scavenged shells. Swords, single-use lockpick sets and very rare explosive launchers are carried equipment. Lake-bed loot spawns contain valuables only. Harvested wood, stone and ore replenish at clear sites. Excavations remain intact.
 

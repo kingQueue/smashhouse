@@ -86,7 +86,7 @@ func run():
 	var home=g.rules.homes[0]
 	var cannon=g.part(home,"Cannon",Vector3(8,0,21),0)
 	g.fire(cannon,rival)
-	assert(is_equal_approx(g.shots.back().v.length(),9.6))
+	assert(is_equal_approx(g.shots.back().v.length(),30.0))
 	for i in 220: g.advance_shots(1.0/60)
 	var car=g.part(home,"Dune buggy",Vector3(-8,0,8),0)
 	p.position=car.pos+Vector3.RIGHT*2

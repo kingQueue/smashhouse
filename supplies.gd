@@ -1,7 +1,7 @@
 extends RefCounted
 
 const EXTRA=["Sword","Lockpick set","Shotgun","Rocket launcher","Shells","Sunken crown"]
-const LODGES=[Vector3(-78,0,62),Vector3(-72,0,-72),Vector3(82,0,53),Vector3(65,0,-76)]
+const LODGES=[Vector3(-81,0,63),Vector3(-43,0,-57),Vector3(38,0,70),Vector3(82,0,-55)]
 var reserves={}
 var cooldown=0.0
 var trees=[]
@@ -70,7 +70,7 @@ func replenish(g):
 	for rock in w.deposits: left["Metal" if rock.ore else "Stone"]+=1
 	var wood_left=0
 	for tree in w.trees:
-		if tree[2]<3: wood_left+=1
+		if tree[2]<w.tree_hits(tree): wood_left+=1
 	var budget=10
 	for entry in trees.duplicate():
 		if budget==0: break
@@ -83,6 +83,7 @@ func replenish(g):
 		var slot=w.tree_slots[i]
 		w.tree_batches[slot[0]].multimesh.set_instance_transform(slot[1],entry[1])
 		w.trees[i][2]=0
+		w.trunks[i].disabled=false
 		trees.erase(entry)
 		budget-=1
 	for entry in rocks.duplicate():
@@ -220,7 +221,7 @@ func use(g,tool):
 			var round_node=g.world.ball(g.world,start,Vector3(.32,.32,.83),"db4832")
 			round_node.quaternion=Quaternion(Vector3.FORWARD,aim)
 			g.world.ball(round_node,Vector3.BACK*.61,Vector3(.7,.7,1.1),"ffb735")
-			g.shots.append({"body":round_node,"v":aim*23,"life":4.5,"source":a.body.get_rid(),"owner":a.id,"rocket":true})
+			g.shots.append({"body":round_node,"v":aim*36,"life":4.5,"source":a.body.get_rid(),"owner":a.id,"rocket":true})
 			a.cool=.8
 			g.impact=1
 			consume(g,tool)
@@ -264,7 +265,7 @@ func explode(g,hit):
 			g.nav_dirty=true
 	for i in g.world.trees.size():
 		var tree=g.world.trees[i]
-		if tree[2]<3 and tree[0].distance_to(pos)<3:
+		if tree[2]<g.world.tree_hits(tree) and tree[0].distance_to(pos)<3:
 			remember_tree(g.world,i,g.elapsed)
 			g.world.fell(i)
 	if hit.collider.collision_layer&2:

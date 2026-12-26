@@ -11,7 +11,11 @@ var tree_batches=[]
 var hiker = JSON.parse_string(FileAccess.get_file_as_string("res://art/hiker.json"))
 var daylight := DirectionalLight3D.new()
 var sky := Environment.new()
+const STARTS=[Vector3(-23,0,103),Vector3(24,0,-103),Vector3(-101,0,-46),Vector3(103,0,34)]
 var trees := []
+var shrub_mesh
+var trunks=[]
+var trunk_body=StaticBody3D.new()
 var earth=preload("res://excavation.gd").new()
 var deposits=[]
 var plants={}
@@ -86,19 +90,36 @@ func submerged(p):
 func at(x,z):
 	return Vector3(x,height(x,z),z)
 
+func tree_hits(tree):
+	return clampi(roundi(tree[1]*3.2),2,5)
+
+func rock_hits(size):
+	return clampi(roundi(size.x*1.25),2,5)
+
 func forest():
-	for p in [Vector3(-29,0,23),Vector3(-15,0,27),Vector3(16,0,29),Vector3(29,0,-22),Vector3(-15,0,-25)]:
-		trees.append([p,1.0,0])
+	for i in STARTS.size():
+		trees.append([STARTS[i]+Vector3(-8,0,2),1.0,0])
+	trunk_body.collision_layer=4
+	trunk_body.collision_mask=0
+	add_child(trunk_body)
 	for i in 2800:
 		var p = at(randf_range(-238,238),randf_range(-238,238))
 		if p.y < -0.1 or p.y > 46 or p.length()<9 or p.distance_to(Vector3(-29,0,32))<8: continue
-		if absf(absf(p.x)-22)<9 and absf(absf(p.z)-22)<9: continue
+		if absf(p.z)<10 and absf(p.x)<15: continue
 		if lodge_site(p): continue
 		if p.distance_to(Vector3(-28,0,38))<10: continue
 		if p.distance_to(Vector3(5,0,-36))<18: continue
 		if absf(p.z)<2 and p.x>30: continue
 		trees.append([p,randf_range(0.55,1.55),0])
 	tree_slots.resize(trees.size())
+	for tree in trees:
+		var trunk=CollisionShape3D.new()
+		trunk.shape=CylinderShape3D.new()
+		trunk.shape.radius=0.33*tree[1]
+		trunk.shape.height=2.9*tree[1]
+		trunk.position=tree[0]+Vector3.UP*trunk.shape.height/2
+		trunk_body.add_child(trunk)
+		trunks.append(trunk)
 	for variant in 6:
 		var ids=[]
 		for i in trees.size():
@@ -170,7 +191,8 @@ void fragment(){ALBEDO=tint; ROUGHNESS=0.89;}"""
 func fell(i):
 	var slot=tree_slots[i]
 	tree_batches[slot[0]].multimesh.set_instance_transform(slot[1],Transform3D(Basis.IDENTITY,Vector3.DOWN*150))
-	trees[i][2]=3
+	trees[i][2]=tree_hits(trees[i])
+	trunks[i].disabled=true
 	var stump=Node3D.new()
 	add_child(stump)
 	stump.position=trees[i][0]
@@ -232,16 +254,59 @@ func stone(p,size,solid=true,ore_override=-1):
 			for i in 5:
 				var v=Vector3(0.34*size.x,0.18*size.y,0).rotated(Vector3.UP,i*TAU/5)
 				facet(body,v,Vector3.ONE*size.y*0.31,"63bfc9")
-		deposits.append({"node":body,"model":obj,"pos":p,"hp":3,"ore":ore,"size":size})
+		deposits.append({"node":body,"model":obj,"pos":p,"hp":rock_hits(size),"ore":ore,"size":size})
 		boulders.append(p)
 	return obj
+
+func shrubs(clusters):
+	# One shared mesh keeps the crouch disguise identical to natural cover.
+	var leaf=SphereMesh.new()
+	leaf.radial_segments=7
+	leaf.rings=3
+	var faces=leaf.get_faces()
+	var surface=SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for layer in 3:
+		var lobes=8-layer*3
+		for j in lobes:
+			var offset=Vector3(0,.33+layer*.36,.63-.25*layer).rotated(Vector3.UP,TAU*j/lobes+layer)
+			for fringe in 2:
+				var size=Vector3(.53,.44,.51) if fringe else Vector3(.99,.91,.92)
+				var color=Color(["4c7435","659041","749d45"][layer] if fringe else ["365937","46723a","5c833e","719948"][(j*3+layer)%4])
+				surface.set_color(color)
+				for v in faces: surface.add_vertex(offset*(1.22 if fringe else 1.0)+v*size)
+	surface.generate_normals()
+	shrub_mesh=surface.commit()
+	var mat=StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo=true
+	shrub_mesh.surface_set_material(0,mat)
+	var spots=[]
+	for p in STARTS:
+		spots.append(p+Vector3(5,0,6))
+		spots.append(p+Vector3(-5,0,5))
+	for i in range(0,clusters.size(),68):
+		if not lodge_site(clusters[i]): spots.append(clusters[i])
+	var batch=MultiMeshInstance3D.new()
+	var mm=MultiMesh.new()
+	mm.transform_format=MultiMesh.TRANSFORM_3D
+	mm.mesh=shrub_mesh
+	mm.instance_count=spots.size()
+	for i in spots.size():
+		var p=spots[i]
+		var cell=earth.tile(p)
+		if not plants.has(cell): plants[cell]=[]
+		plants[cell].append([mm,i,p])
+		mm.set_instance_transform(i,Transform3D(Basis(Vector3.UP,i*1.8).scaled(Vector3.ONE*(.89+.14*sin(i))),p))
+	batch.multimesh=mm
+	add_child(batch)
 
 func meadow():
 	var clusters=[]
 	for i in 22500:
 		var p=at(randf_range(-145,145),randf_range(-145,145))
-		if p.y<0 or p.y>10 or (absf(absf(p.x)-22)<3.25 and absf(absf(p.z)-22)<3.25): continue
+		if p.y<0 or p.y>10: continue
 		clusters.append(p)
+	shrubs(clusters)
 	for layer in 5:
 		var batch=MultiMeshInstance3D.new()
 		batch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -314,18 +379,33 @@ func animal(kind,p):
 				beam(leg,Vector3.ZERO,knee,0.14 if deer else 0.18,fur)
 				beam(leg,knee,Vector3(0,-y+0.06,0),0.075 if deer else 0.11,fur)
 				facet(leg,Vector3(0,-y+0.07,-0.05),Vector3(0.17,0.16,0.26),"392a25" if deer else cream)
-	wildlife.append({"node":root,"kind":kind,"start":p,"limbs":limbs,"phase":randf()*TAU})
+	var contact=StaticBody3D.new()
+	contact.collision_layer=4
+	contact.collision_mask=0
+	root.add_child(contact)
+	var shape=CollisionShape3D.new()
+	shape.shape=SphereShape3D.new()
+	shape.shape.radius=[.16,.38,.69][kind]
+	shape.position.y=[0,.32,.81][kind]
+	contact.add_child(shape)
+	wildlife.append({"contact":contact,"hp":[1,2,4][kind],"kick":Vector3.ZERO,"bumped":-5.0,"node":root,"kind":kind,"start":p,"limbs":limbs,"phase":randf()*TAU})
 
 func animate_wildlife(t):
 	for a in wildlife:
+		var age=t-a.bumped
+		if a.hp<=0 and age>.48:
+			a.node.visible=false
+			continue
 		var f=t*[0.81,0.45,0.22][a.kind]+a.phase
 		var p=a.start+Vector3(sin(f),0,cos(f))*[1.5,3,6][a.kind]
-		p.y=height(p.x,p.z)
+		p+=a.kick*minf(age*3,1)*clampf(1.5-age*.4,0,1)
+		p.y=earth.surface_at(p)
 		a.node.visible=p.y>=0
 		if a.kind==0: p.y+=1.1+0.4*sin(4*f)
 		if a.kind==1: p.y+=absf(sin(f*9))*0.21
-		a.node.position=p
+		a.node.position=p+Vector3.UP*maxf(0,1-age*2)
 		a.node.rotation.y=f-PI/2
+		a.node.rotation.z=clampf(1-age*2,0,1)*0.84
 		for i in a.limbs.size():
 			if a.kind==0: a.limbs[i].rotation.z=sin(t*18)*(1 if i==0 else -1)
 			else: a.limbs[i].rotation.x=0.4*sin(t*3+a.phase)*(1 if i==1 or i==2 else -1)
@@ -351,7 +431,7 @@ func landscape():
 	for i in 345:
 		var p=at(randf_range(-198,198),randf_range(-198,198))
 		if p.y<0 or p.y>29 or absf(p.z)<5: continue
-		if absf(absf(p.x)-22)<11 and absf(absf(p.z)-22)<11: continue
+		if absf(p.z)<10 and absf(p.x)<15: continue
 		if lodge_site(p) or p.distance_to(Vector3(5,0,-36))<17: continue
 		var s=randf_range(1.2,4.1)
 		stone(p+Vector3.UP*s*0.11,Vector3(s,s*0.78,s*0.89))
@@ -374,7 +454,7 @@ func landscape():
 	for center in LAKES: skiff(Vector3(center.x-29,WATER,center.y))
 	for i in 16:
 		var p=at(randf_range(-112,112),randf_range(-112,112))
-		while p.y<0 or absf(absf(p.x)-22)<9: p=at(randf_range(-112,112),randf_range(-112,112))
+		while p.y<0 or lodge_site(p): p=at(randf_range(-112,112),randf_range(-112,112))
 		animal(0 if i<8 else (1 if i<13 else 2),p)
 
 
@@ -665,7 +745,8 @@ func clear_cut(cell):
 		if earth.tile(trees[i][0])!=cell: continue
 		var slot=tree_slots[i]
 		tree_batches[slot[0]].multimesh.set_instance_transform(slot[1],Transform3D(Basis.IDENTITY,Vector3.DOWN*150))
-		trees[i][2]=3
+		trees[i][2]=tree_hits(trees[i])
+		trunks[i].disabled=true
 		if stumps.has(i):
 			stumps[i].queue_free()
 			stumps.erase(i)
@@ -681,6 +762,6 @@ func clear_cut(cell):
 			camps.erase(camp)
 
 func lodge_site(p):
-	for site in preload("res://supplies.gd").LODGES:
+	for site in preload("res://supplies.gd").LODGES+STARTS:
 		if p.distance_to(site)<11: return true
 	return false

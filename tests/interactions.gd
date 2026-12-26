@@ -28,6 +28,9 @@ func run():
 	rival.stash.append(g.treasure(1))
 	p.body.position=rival.pos+Vector3.BACK*1.5
 	g.interact()
+	assert(g.rules.score(1)==450)
+	g.rules.left=450
+	g.interact()
 	assert(g.rules.score(1)==0)
 	assert(g.rules.score(0)==700)
 	p.body.position=h.pos+Vector3.BACK*1.5

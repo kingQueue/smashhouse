@@ -14,7 +14,7 @@ Walk close to loose valuables to collect them. Press E at your door, then E near
 | Left click | Use equipped gear. Hands punch, or tackle during a sprint. Swing an axe, shovel, pickaxe or hammer at structures to break glass and damage pieces. A hit pulses the crosshair and briefly kicks the camera. |
 | E | Open a door or hatch, pick a lock, loot, disable an alarm, claim a cabin, deposit or board and exit a skiff or buggy. |
 | Right-click | Drop selected cargo or a whole material stack. You have 1.75 seconds to move away before picking it up again. |
-| WASD, mouse, Shift, Ctrl | Move, look, sprint or sneak. |
+| WASD, mouse, Shift, Ctrl | Move, look, sprint or crouch in a bush disguise. |
 | Space | Jump on land, including during placement. Break glass before jumping through a window. Hold in water to swim forward and rise. Release to sink. |
 | A / D then E | Align the lockpick with the gold arc and try the lock. |
 | Q | Revive a nearby unconscious rival. |
@@ -27,7 +27,7 @@ Walk close to loose valuables to collect them. Press E at your door, then E near
 
 ## Night raids and getaways
 
-Night begins with 7:30 left. Equip the flashlight with 2 and left-click to switch it on. Listen for footsteps in stereo. Sprinting carries farther, sneaking softens steps, and intervening walls muffle them.
+Night begins with 7:30 left. Chest theft and picking up another player’s knockout or destroyed-display drops are blocked until then for humans and bots. You can recover your own loot by day. Voluntary drops and wilderness finds are unclaimed. Crouching blends you into the surrounding bushes. Unalerted defenses lose sight beyond 5 m. Nearby traps and alarms still work. Equip the flashlight with 2 and left-click to switch it on. Listen for footsteps in stereo. Sprinting carries farther, sneaking softens steps, and intervening walls muffle them.
 
 * In Traps, spend six metal on an automatic cannon or eight timber on a guard tower. Place a tower on clear ground or snap it beside a foundation or deck. Press E at the ladder to climb or descend. Aim Bridge or Deck at an open upper edge. Place two towers 12 m apart along an axis for a single 6 m crossing. Towers fire arrows. Cannons shoot slower, heavier rounds with extra knockback.
 * In Vehicles, spend eight metal on a dune buggy. Place it in a clear area. Press E nearby to enter or exit, W/S for forward and reverse, A/D to steer and Space to brake. H toggles the headlights. Fast collisions knock back and damage players, shake the driving camera and send a rumble pulse to connected controllers. Anyone can use a parked buggy. It carries the driver's regular inventory. The driver still needs to deposit stolen loot at home.
@@ -40,12 +40,13 @@ Four unclaimed cabins have valuable displays and loose finds. Each cabin rolls i
 * Equip a find with the wheel and left-click to use it. A lockpick set instantly opens one locked door. The regular E lock puzzle stays available. A shotgun holds two shots. Collect shell packs outdoors and press R to reload. A rocket explodes on contact and can damage the shooter.
 * Release Space to sink and use WASD to search the lake bed. Two sunken crowns per lake are worth $1,250 each. Underwater loot spawns are exclusively valuables.
 * A knockout drops all carried items. The six permanent slots and stored wealth are retained. Harvested trees and rocks can return after two minutes, or sooner below 35% stock. The game checks every eight seconds and skips excavations, occupied sites and nearby players.
-* Decorations includes a directional floodlight for three metal and a warm light post for two timber. Daytime music fades to quieter stealth music and crickets at dusk. Sprint footsteps are softer. Cannon rounds travel at 9.6 m/s.
+* Decorations includes a directional floodlight for three metal and a warm light post for two timber. Daytime music fades to quieter stealth music and crickets at dusk. Sprint footsteps are softer. Cannonballs travel at 30 m/s and destroy walls, windows, doors and buggies on direct impact. Turret shots travel at 24 m/s, arrows at 32 m/s and rockets at 36 m/s.
 
 ## Building and islands
 
-* Equip the axe. Within three meters of a tree, left-click three times, allowing each swing to finish. A felled tree gives eight timber.
-* Pickaxe strikes break boulders in three hits. Ordinary rocks yield eight stone and cyan veins yield eight metal. Shovel cuts give three clay. Wood, Stone and Brick use timber, stone and clay respectively. Turrets and sensors cost metal. Spring traps and decorations cost timber.
+* Trees and boulders take 2–5 strikes depending on size. Yields vary from 3–6 units for the smallest to 12–15 for the largest. Use the axe for timber and the pickaxe for stone or cyan metal deposits. Ramming trees, rocks or animals at speed also causes damage. Broken resources drop where you hit them.
+* Shovel cuts yield 1–3 clay depending on depth. You can aim almost straight up to dig ceilings and strike overhead pieces. Equip clay and left-click inside a cut to restore one cell for one clay. To climb out, clear the ceiling, look straight down and fill under your feet. You rise with each layer if the space above is clear.
+* Wood, Stone and Brick use timber, stone and clay respectively. Turrets and sensors cost metal. Spring traps and decorations cost timber.
 * Aim down with the shovel to dig a 2 m square shaft in 3 m steps. Once two cuts down, aim horizontally to tunnel under intact ground. Dig a room at least 6 m across, then place a foundation inside. Space gives a higher jump in excavations. Leave steps or stairs to exit deep shafts.
 * Use Decorations → Trapdoor over an open cut or on a foundation panel. Press E to open it, then dig through it. For a centered shaft, line up the panel with a square centered on odd grid coordinates. You can dig under enemy cabins. Removing three of four supports collapses a foundation and drops stored valuables.
 * Pieces snap to a 1 m grid. A level foundation sits on variable-length stilts. Aim at an edge to align a wall. Page Up lets you stack another wall or attach a Deck to either side of the wall top. Stairs snap end to end. The yellow arrows point uphill. There is no preset storey limit.
@@ -57,7 +58,7 @@ Four unclaimed cabins have valuable displays and loose finds. Each cabin rolls i
 
 ## Development
 
-The approved design in GDD.md describes the target. This first build uses four directly harvested materials, a combined display chest, simplified breakable modules and animated knockdowns. The terrain includes two island lakes, a river and a rock arch. Starter buildings vary by player slot, with four additional abandoned properties. Wildlife is decorative and moves on short local paths. The forest uses instancing and decorative trees without trunk collision. The minimap follows the player. Bots do not drive, pilot boats or build bridges. The buggy uses arcade movement with collision and gravity. It has no independent suspension. Elevated construction checks support at placement. Full cascading structural failure on loss of a custom support is pending. Digging rebuilds nearby terrain chunks on dry land down to −60 m. Bots navigate on the surface and can get stuck in excavations. Bots use grid routes, local awareness and value-based decisions. Their planning, lockpicking, gathering and combat are simplified. The hiker mesh is generated with Blender using art/generate.py. The checked-in mesh data allows running without Blender. The alarm is a generated sound effect.
+The approved design in GDD.md describes the target. This first build uses four directly harvested materials, a combined display chest, simplified breakable modules and animated knockdowns. The terrain includes two island lakes, a river and a rock arch. Starter buildings vary by player slot, with four additional abandoned properties. Wildlife moves on local paths. Trunk and animal collision is enabled for buggies. The four starting cabins are more than 120 m apart. The minimap follows the player. Bots do not drive, pilot boats or build bridges. The buggy uses arcade movement with collision and gravity. It has no independent suspension. Elevated construction checks support at placement. Full cascading structural failure on loss of a custom support is pending. Digging rebuilds nearby terrain chunks on dry land down to −60 m. Bots navigate on the surface and can get stuck in excavations. Bots use grid routes, local awareness and value-based decisions. Their planning, lockpicking, gathering and combat are simplified. The hiker mesh is generated with Blender using art/generate.py. The checked-in mesh data allows running without Blender. The alarm is a generated sound effect.
 
 Still in development are advanced architectural pieces, natural cave networks, richer stealth and bot behavior, localized structural fracture, active ragdolls and the full art and audio pass. Steam, multiplayer, voice features and synchronization tests belong to the later online release. Integrated graphics performance has not been validated.
 
@@ -73,6 +74,7 @@ godot --headless --fixed-fps 60 --script tests/workshop.gd
 godot --headless --fixed-fps 60 --script tests/mining.gd
 godot --headless --fixed-fps 60 --script tests/forts.gd
 godot --headless --fixed-fps 60 --script tests/outposts.gd
+godot --headless --fixed-fps 60 --script tests/wilds.gd
 godot --headless --fixed-fps 60 --script tests/match.gd
 godot --headless --fixed-fps 60 --script tests/full.gd
 ```
