@@ -93,7 +93,7 @@ func _draw():
 				label(g.prompt,423,547,16,WHITE,434)
 			elif g.world.submerged(a.body.position):
 				panel(410,522,460,37)
-				label("Hold Space to swim forward. Release to sink.",410,547,16,TEAL,460)
+				label("Space to swim up. WASD to search the lake bed.",410,547,16,TEAL,460)
 		else:
 			panel(254,510,772,52)
 			var valid=g.can_place()
@@ -123,7 +123,7 @@ func _draw():
 	if g.state=="pause":
 		panel(315,100,650,520)
 		label("FIELD GUIDE",361,165,34,GOLD)
-		var lines=["WASD    Move       Shift    Sprint       Space    Jump","Water    Hold Space to swim forward, release to sink","Wheel    Equip       Left click    Use tool","E    Interact, deposit or board       Right click    Drop","Hands    Punch       Sprint + punch    Tackle","Hammer    Break glass       Q    Revive","B    Build catalog       R    Rotate       Click    Place","F    Remove highlighted piece       PgUp/Dn    Floor","ESC    Resume"]
+		var lines=["WASD    Move       Shift    Sprint       Space    Jump","Water    Space to rise, WASD to search below","Wheel    Equip       Left click    Use tool","E    Interact, deposit or board       Right click    Drop","Hands    Punch       Sprint + punch    Tackle","Q    Revive       H    Headlights       R    Reload","B    Build catalog       R    Rotate       Click    Place","F    Remove highlighted piece       PgUp/Dn    Floor","ESC    Resume"]
 		for i in lines.size(): label(lines[i],361,219+42*i,18,TEAL if i==8 else WHITE)
 	if g.state=="end":
 		panel(300,218,680,268)
@@ -155,9 +155,16 @@ func hotbar(g,cash):
 		5: verb="Punch"
 		_: verb="Build" if g.selected_name in g.MATERIAL_NAMES else "Deposit"
 	var hint="LMB   "+verb if g.slot<6 else ("B   Build" if verb=="Build" else "E   Deposit")+"     RMB   Drop"
-	if g.driving!=null: hint="Driving   /   "+str(roundi(absf(g.driving.speed)*3.6))+" km/h"
+	if g.selected_name in g.supplies.EXTRA and g.slot-6<g.me.bag.size():
+		match g.selected_name:
+			"Shotgun": hint="%d / 2   LMB Fire   R Reload"%g.me.bag[g.slot-6].loaded
+			"Sword": hint="LMB   Slash"
+			"Rocket launcher": hint="LMB   Fire once"
+			"Lockpick set": hint="LMB   Bypass lock"
+			"Shells": hint="LMB   Reload"
+	if g.driving!=null: hint="Driving   /   %d km/h    Lights %s"%[roundi(absf(g.driving.speed)*3.6),"ON" if g.driving.lamps[0][0].visible else "OFF"]
 	if g.state=="build": hint="Space   Jump     F   Remove"
-	label(g.selected_name+"    /    "+hint,370,609,17,WHITE,525)
+	label(hint if g.driving!=null else g.selected_name+"    /    "+hint,370,609,17,WHITE,525)
 	if g.driving==null: label("Wheel   Equip      B   Catalog      Esc   Exit" if g.state=="build" else "Wheel   Equip      B   Build      Esc   Help",910,609,15,TEAL)
 	for i in 26:
 		var x=44+45*i+(14 if i>=6 else 0)
@@ -168,8 +175,9 @@ func hotbar(g,cash):
 			thumb(5,i,Rect2(x,640,45,35))
 		elif i-6<g.me.bag.size():
 			var item=g.me.bag[i-6]
-			thumb(6,6+g.MATERIAL_NAMES.find(item.title) if not item.value else g.ITEMS.find(item.title),Rect2(x,636,45,34))
-			label(str(item.count) if not item.value else "$"+str(item.value),x,681,11,GOLD,45)
+			if item.title in g.supplies.EXTRA: thumb(8,g.supplies.EXTRA.find(item.title),Rect2(x,636,45,34))
+			else: thumb(6,6+g.MATERIAL_NAMES.find(item.title) if not item.value else g.ITEMS.find(item.title),Rect2(x,636,45,34))
+			label(str(item.loaded)+"/2" if item.title=="Shotgun" else (str(item.count) if not item.value else "$"+str(item.value)),x,681,11,GOLD,45)
 		if i<9: label(i+1,x+6,639,10,TEAL)
 
 func card(i):

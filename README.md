@@ -29,9 +29,18 @@ Walk close to loose valuables to collect them. Press E at your door, then E near
 
 Night begins with 7:30 left. Equip the flashlight with 2 and left-click to switch it on. Listen for footsteps in stereo. Sprinting carries farther, sneaking softens steps, and intervening walls muffle them.
 
-* In Traps, spend six metal on an automatic cannon or eight timber on a guard tower. Snap towers to the outside corners of your foundations or decks. Towers fire arrows. Cannons shoot slower, heavier rounds with extra knockback.
-* In Vehicles, spend eight metal on a dune buggy. Place it in a clear area. Press E nearby to enter or exit, W/S for forward and reverse, A/D to steer and Space to brake. Anyone can use a parked buggy. It carries the driver's regular inventory. The driver still needs to deposit stolen loot at home.
+* In Traps, spend six metal on an automatic cannon or eight timber on a guard tower. Place a tower on clear ground or snap it beside a foundation or deck. Press E at the ladder to climb or descend. Aim Bridge or Deck at an open upper edge. Place two towers 12 m apart along an axis for a single 6 m crossing. Towers fire arrows. Cannons shoot slower, heavier rounds with extra knockback.
+* In Vehicles, spend eight metal on a dune buggy. Place it in a clear area. Press E nearby to enter or exit, W/S for forward and reverse, A/D to steer and Space to brake. H toggles the headlights. Fast collisions knock back and damage players, shake the driving camera and send a rumble pulse to connected controllers. Anyone can use a parked buggy. It carries the driver's regular inventory. The driver still needs to deposit stolen loot at home.
 * While placing pieces, check the yellow arrow and compass direction. Use R to rotate. Fence sections snap to either end, shorten at a drop and break where you excavate. The Gable roof has no chimney. The Flat roof extends a roofline. Both are walkable.
+
+## Wilderness finds
+
+Four unclaimed cabins have valuable displays and loose finds. Each cabin rolls independently for a parked buggy (16%) and an interior find. The interior roll gives an ordinary valuable (62.5%), a sword (12%), a lockpick set (12%), a shotgun (12%) or a single-use launcher (1.5%). A rare find is never guaranteed.
+
+* Equip a find with the wheel and left-click to use it. A lockpick set instantly opens one locked door. The regular E lock puzzle stays available. A shotgun holds two shots. Collect shell packs outdoors and press R to reload. A rocket explodes on contact and can damage the shooter.
+* Release Space to sink and use WASD to search the lake bed. Two sunken crowns per lake are worth $1,250 each. Underwater loot spawns are exclusively valuables.
+* A knockout drops all carried items. The six permanent slots and stored wealth are retained. Harvested trees and rocks can return after two minutes, or sooner below 35% stock. The game checks every eight seconds and skips excavations, occupied sites and nearby players.
+* Decorations includes a directional floodlight for three metal and a warm light post for two timber. Daytime music fades to quieter stealth music and crickets at dusk. Sprint footsteps are softer. Cannon rounds travel at 9.6 m/s.
 
 ## Building and islands
 
@@ -48,7 +57,7 @@ Night begins with 7:30 left. Equip the flashlight with 2 and left-click to switc
 
 ## Development
 
-The approved design in GDD.md describes the target. This first build uses four directly harvested materials, a combined display chest, simplified breakable modules and animated knockdowns. The terrain includes two island lakes, a river and a rock arch. Starter buildings vary by player slot, with one additional abandoned property. Wildlife is decorative and moves on short local paths. The forest uses instancing and decorative trees without trunk collision. The minimap follows the player. Bots do not drive, pilot boats or build bridges. The buggy uses arcade movement with collision and gravity. It has no independent suspension. Elevated construction checks support at placement. Full cascading structural failure on loss of a custom support is pending. Digging rebuilds nearby terrain chunks on dry land down to −60 m. Bots navigate on the surface and can get stuck in excavations. Bots use grid routes, local awareness and value-based decisions. Their planning, lockpicking, gathering and combat are simplified. The hiker mesh is generated with Blender using art/generate.py. The checked-in mesh data allows running without Blender. The alarm is a generated sound effect.
+The approved design in GDD.md describes the target. This first build uses four directly harvested materials, a combined display chest, simplified breakable modules and animated knockdowns. The terrain includes two island lakes, a river and a rock arch. Starter buildings vary by player slot, with four additional abandoned properties. Wildlife is decorative and moves on short local paths. The forest uses instancing and decorative trees without trunk collision. The minimap follows the player. Bots do not drive, pilot boats or build bridges. The buggy uses arcade movement with collision and gravity. It has no independent suspension. Elevated construction checks support at placement. Full cascading structural failure on loss of a custom support is pending. Digging rebuilds nearby terrain chunks on dry land down to −60 m. Bots navigate on the surface and can get stuck in excavations. Bots use grid routes, local awareness and value-based decisions. Their planning, lockpicking, gathering and combat are simplified. The hiker mesh is generated with Blender using art/generate.py. The checked-in mesh data allows running without Blender. The alarm is a generated sound effect.
 
 Still in development are advanced architectural pieces, natural cave networks, richer stealth and bot behavior, localized structural fracture, active ragdolls and the full art and audio pass. Steam, multiplayer, voice features and synchronization tests belong to the later online release. Integrated graphics performance has not been validated.
 
@@ -63,6 +72,7 @@ godot --headless --fixed-fps 60 --script tests/valley.gd
 godot --headless --fixed-fps 60 --script tests/workshop.gd
 godot --headless --fixed-fps 60 --script tests/mining.gd
 godot --headless --fixed-fps 60 --script tests/forts.gd
+godot --headless --fixed-fps 60 --script tests/outposts.gd
 godot --headless --fixed-fps 60 --script tests/match.gd
 godot --headless --fixed-fps 60 --script tests/full.gd
 ```

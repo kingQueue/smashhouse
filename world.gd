@@ -93,7 +93,7 @@ func forest():
 		var p = at(randf_range(-238,238),randf_range(-238,238))
 		if p.y < -0.1 or p.y > 46 or p.length()<9 or p.distance_to(Vector3(-29,0,32))<8: continue
 		if absf(absf(p.x)-22)<9 and absf(absf(p.z)-22)<9: continue
-		if p.distance_to(Vector3(-78,0,62))<11: continue
+		if lodge_site(p): continue
 		if p.distance_to(Vector3(-28,0,38))<10: continue
 		if p.distance_to(Vector3(5,0,-36))<18: continue
 		if absf(p.z)<2 and p.x>30: continue
@@ -211,7 +211,7 @@ func rock_mesh():
 	st.generate_normals()
 	return st.commit()
 
-func stone(p,size,solid=true):
+func stone(p,size,solid=true,ore_override=-1):
 	var obj=MeshInstance3D.new()
 	obj.mesh=rock_meshes.pick_random()
 	obj.material_override=paint(["69716b","858682","5b625f","7a7267"].pick_random())
@@ -227,12 +227,12 @@ func stone(p,size,solid=true):
 		col.shape=SphereShape3D.new()
 		col.shape.radius=minf(size.x,size.z)*0.43
 		body.add_child(col)
-		var ore=deposits.size()%4==1
+		var ore=deposits.size()%4==1 if ore_override<0 else ore_override==1
 		if ore:
 			for i in 5:
 				var v=Vector3(0.34*size.x,0.18*size.y,0).rotated(Vector3.UP,i*TAU/5)
 				facet(body,v,Vector3.ONE*size.y*0.31,"63bfc9")
-		deposits.append({"node":body,"model":obj,"pos":p,"hp":3,"ore":ore})
+		deposits.append({"node":body,"model":obj,"pos":p,"hp":3,"ore":ore,"size":size})
 		boulders.append(p)
 	return obj
 
@@ -352,7 +352,7 @@ func landscape():
 		var p=at(randf_range(-198,198),randf_range(-198,198))
 		if p.y<0 or p.y>29 or absf(p.z)<5: continue
 		if absf(absf(p.x)-22)<11 and absf(absf(p.z)-22)<11: continue
-		if p.distance_to(Vector3(-78,0,62))<11 or p.distance_to(Vector3(5,0,-36))<17: continue
+		if lodge_site(p) or p.distance_to(Vector3(5,0,-36))<17: continue
 		var s=randf_range(1.2,4.1)
 		stone(p+Vector3.UP*s*0.11,Vector3(s,s*0.78,s*0.89))
 	stone(Vector3(-32,0.36,24),Vector3(3.8,2.6,3.1))
@@ -679,3 +679,8 @@ func clear_cut(cell):
 		if earth.tile(camp.position)==cell:
 			camp.queue_free()
 			camps.erase(camp)
+
+func lodge_site(p):
+	for site in preload("res://supplies.gd").LODGES:
+		if p.distance_to(site)<11: return true
+	return false

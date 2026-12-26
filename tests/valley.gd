@@ -11,12 +11,13 @@ func run():
 	await physics_frame
 	g.set_physics_process(false)
 	var a=g.me
-	assert(g.drops.size()==58)
-	for d in g.drops:
+	var scatter=g.drops.slice(0,58)
+	assert(scatter.size()==58)
+	for d in scatter:
 		assert(d.item.value>0 and g.near_home(d.pos,19)==null)
-		for other in g.drops:
+		for other in scatter:
 			if d!=other: assert(d.pos.distance_to(other.pos)>=26)
-	assert(g.rules.homes.size()==5)
+	assert(g.rules.homes.size()==8)
 	assert(g.world.wildlife.size()==16)
 	assert(g.supply(a)==null)
 	for tree in [0,1,2]:

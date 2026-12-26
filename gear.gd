@@ -3,6 +3,7 @@ extends RefCounted
 static func create(w,b):
 	var n=b.node
 	if b.kind=="Dune buggy":
+		b.lamps=[]
 		b.speed=0.0
 		b.wheels=[]
 		n.floor_snap_length=0.55
@@ -28,26 +29,43 @@ static func create(w,b):
 					tread.rotation.x=i*PI/6
 				w.beam(n,Vector3(x,0.85,z),Vector3(x,2.04,z*0.53),0.064,"354049")
 			w.beam(n,Vector3(x,2.04,-0.53),Vector3(x,2.04,0.53),0.065,"374349")
-			w.box(n,Vector3(x*0.7,0.9,-1.54),Vector3(0.34,0.18,0.07),"ffeb94")
+			var lens=w.box(n,Vector3(x*0.7,0.9,-1.54),Vector3(0.34,0.18,0.07),"ffeb94")
+			lens.material_override=lens.material_override.duplicate()
+			lens.material_override.emission=Color("fff8ba")
+			var lamp=SpotLight3D.new()
+			n.add_child(lamp)
+			lamp.position=lens.position+Vector3.FORWARD*0.12
+			lamp.rotation=Vector3(-0.1,-x*0.13,0)
+			lamp.spot_range=34
+			lamp.spot_angle=24
+			lamp.light_energy=9
+			lamp.light_color=Color("fff4d7")
+			lamp.visible=false
+			b.lamps.append([lamp,lens])
 			w.box(n,Vector3(x*0.7,0.93,1.45),Vector3(0.29,0.13,0.06),"ff342a")
 		for z in [-0.53,0.53]: w.beam(n,Vector3(-0.74,2.04,z),Vector3(0.74,2.04,z),0.06,"39434a")
 		w.box(n,Vector3(0,0.53,-1.53),Vector3(1.85,0.14,0.17),"9aa5a9")
 		return
 	var tower=b.kind=="Guard tower"
-	b.height=4.52 if tower else 1.17
+	b.height=6.38 if tower else 1.17
 	if tower:
-		for x in [-0.86,0.86]:
-			for z in [-0.86,0.86]:
-				w.box(n,Vector3(x,2.4,z),Vector3(0.22,4.8,0.22),"66422c",true)
-				w.beam(n,Vector3(x,0.2,z),Vector3(-x,3.32,z),0.09,"985731")
-			w.beam(n,Vector3(x,0.2,-0.86),Vector3(x,3.32,0.86),0.1,"ba753c")
-		w.box(n,Vector3(0,3.34,0),Vector3(2.46,0.23,2.46),"8e532f",true)
+		for x in [-2.76,2.76]:
+			for z in [-2.76,2.76]:
+				w.box(n,Vector3(x,2.72,z),Vector3(0.27,5.64,0.27),"66422c",true)
+				w.beam(n,Vector3(x,1.78,z),Vector3(x*0.6,2.92,z),0.13,"985731")
+				w.beam(n,Vector3(x,1.78,z),Vector3(x,2.92,z*0.6),0.13,"ba753c")
+		w.box(n,Vector3(0,2.92,0),Vector3(6,0.26,6),"7b412b",true)
+		for i in 15: w.box(n,Vector3(0,3.06,i*0.4-2.8),Vector3(6,0.05,0.38),"bc8248")
 		for i in 4:
-			var side=Vector3.BACK.rotated(Vector3.UP,i*PI/2)
-			w.box(n,side*1.06+Vector3.UP*3.8,Vector3(2.22,0.68,0.12),"c88c50",true).rotation.y=i*PI/2
-			n.get_child(-1).rotation.y=i*PI/2
-		for i in 5: w.box(n,Vector3.UP*(5.12+0.16*i),Vector3(2.64-i*0.47,0.18,2.64-i*0.47),"42747b",i==0)
-		w.box(n,Vector3.UP*3.91,Vector3(0.3,1.04,0.3),"513c36")
+			var frame=Basis(Vector3.UP,i*PI/2)
+			for side in [-1,1]:
+				var rail=w.box(n,frame*Vector3(side*2.07,3.56,2.8),Vector3(1.65,0.93,0.14),"ab6839",true)
+				rail.rotation.y=i*PI/2
+				n.get_child(-1).rotation.y=i*PI/2
+		for x in [-0.53,0.53]: w.box(n,Vector3(x,1.5,2.94),Vector3(.1,3,.12),"533828")
+		for i in 9: w.box(n,Vector3(0,0.28+i*.31,2.95),Vector3(1.1,.1,.15),"f4bb62")
+		for i in 4: w.box(n,Vector3.UP*(5.55+0.15*i),Vector3(6.3-i*1.54,0.17,6.3-i*1.54),"42747b",i==0)
+		w.box(n,Vector3.UP*6.13,Vector3(0.3,0.43,0.3),"513c36")
 	else:
 		w.box(n,Vector3.UP*0.44,Vector3(1.45,0.68,1.65),"99572b",true)
 		for x in [-0.76,0.76]:
@@ -79,6 +97,10 @@ static func drive(g,dt,input):
 	var v=f*b.speed
 	car.velocity=Vector3(v.x,car.velocity.y-22*dt,v.z)
 	car.move_and_slide()
+	for i in car.get_slide_collision_count():
+		var contact=car.get_slide_collision(i)
+		if absf(contact.get_normal().y)<0.6 and absf(b.speed)>4:
+			g.crash(contact.get_collider(),v)
 	if car.is_on_wall(): b.speed*=0.5
 	car.position.x=clampf(car.position.x,-244,244)
 	car.position.z=clampf(car.position.z,-244,244)

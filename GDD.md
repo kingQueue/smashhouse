@@ -6,6 +6,12 @@ A third-person 3D physics party game for 2–4 competitors. Build homes in the w
 
 **First playable release** — One human plays a complete match against one to three strategic AI opponents. Online multiplayer follows. This document records nine rounds of design decisions, including the approved rules in section 6. Example values and test setups are illustrative.
 
+## Outposts and scavenging
+
+Build freestanding towers with climbable ladders and six-meter upper platforms. Link them by elevated bridges or decks. Build warm light posts or directional floodlights. H controls buggy headlights. Fast car impacts cause damage, knockback, driver camera shake and controller rumble. Cannon shots travel 20% faster. Mix quieter footsteps with a daytime instrumental, a stealth instrumental and nighttime crickets.
+
+Cabins can contain rare equipment and parked cars. A two-shot shotgun reloads with scavenged shells. Swords, single-use lockpick sets and very rare explosive launchers are carried equipment. Lake-bed loot spawns contain valuables only. Harvested wood, stone and ore replenish at clear sites. Excavations remain intact.
+
 ## Night raids and fortifications
 
 Near-dark nights reward flashlight use and listening for spatial footsteps. Sneaking reduces footstep volume and range. Tools can swing freely and damage structures. Provide brief camera and crosshair feedback on contact.
@@ -65,7 +71,7 @@ Event timing, frequency, warning cues and damage are tuning variables. Test for 
 
 ## 4. Competitors and presentation
 
-**Combat.** Players punch, tackle and knock each other back. Active ragdolls and impact reactions provide physical comedy. A defeated player falls unconscious and can be looted or revived. After five seconds without revival, the player respawns at home, or at a random safe wilderness location if homeless.
+**Combat.** Players punch, tackle and knock each other back. Active ragdolls and impact reactions provide physical comedy. A defeated player drops all carried loot and can be revived. After five seconds without revival, the player respawns at home, or at a random safe wilderness location if homeless.
 
 **AI.** Each opponent weighs risk and reward, builds multi-step plans and reassesses them when circumstances change. Give bots the same gathering costs, inventory limits, perception and public scoreboard information as humans. For example, a bot that sees a reinforced door can scout for a window or acquire a grappling hook. If a collapse destroys its route, it must replan. Hidden loot and undiscovered properties remain unknown until observed or revealed by a match rule.
 
@@ -96,7 +102,7 @@ Event timing, frequency, warning cues and damage are tuning variables. Test for 
 | Multiple properties | Each starter cabin begins claimed. Sum deposits across all active homes. Reveal every active home in the final minute. Respawn at the last home used for a deposit, falling back to the most recently claimed surviving home. | Owning a second house creates an escape route and another place to defend. |
 | Claim loss | Use a fixed radius around the first foundation of each property. Reject overlapping claims. Release the claim when its last foundation falls. An abandoned cabin can be claimed by an interaction at its foundation. | A broken wall leaves ownership intact. A demolished base cannot lock up the land. |
 | Partial breaches | An intact display or container keeps scoring after a wall or roof breaks. Destroyed storage drops its items immediately. Losing the last foundation drops all remaining deposits once. | A single hole in a wall cannot erase an entire collection. |
-| Knockout and inventory | Keep items that nobody took. A successful revive cancels respawn. Resources stack by type. Five tools, hands and 20 inventory slots occupy the bottom bar. Scroll to equip. Collect loose items automatically after a brief cooldown for your own drops. Each valuable takes one slot. A full inventory leaves the attempted pickup in place. | Makes the five-second looting window meaningful and prevents duplicate items. |
+| Knockout and inventory | Drop all cargo immediately and keep permanent tools. A successful revive cancels respawn. Resources stack by type. Five tools, hands and 20 inventory slots occupy the bottom bar. Scroll to equip. Collect loose items automatically after a brief cooldown for your own drops. Each valuable takes one slot. A full inventory leaves the attempted pickup in place. | Leaves cargo available to everyone after a knockout. |
 | Alarm counterplay | Disabling an alarm stops its sound and linked turret fire until the owner resets it. Independent physical traps remain armed. | Burglars gain a useful countermeasure while mechanical defenses retain value. |
 | Ties and buzzer | Share the win on equal wealth. Only deposits completed before the timer expires count. Freeze scores at expiry. | Preserves the 15-minute limit and avoids ambiguous last-second transfers. |
 
