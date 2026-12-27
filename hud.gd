@@ -8,38 +8,46 @@ func _ready():
 	if img!=null:
 		img.generate_mipmaps()
 		atlas=ImageTexture.create_from_image(img)
-const INK = Color("102429ed")
+const INK = Color("3b2118ed")
 const GOLD = Color("ffcd63")
 const WHITE = Color("f9f5e6")
-const TEAL = Color("73dbc3")
+const TEAL = Color("b9dc84")
 
 func _process(_dt):
 	queue_redraw()
 
 func label(s,x,y,px=17,color=WHITE,width=-1):
-	draw_string(ThemeDB.fallback_font,Vector2(x,y),str(s),HORIZONTAL_ALIGNMENT_CENTER if width>0 else HORIZONTAL_ALIGNMENT_LEFT,width,px,color)
+	draw_string(ThemeDB.fallback_font,Vector2(x,y),game.Grove.words(str(s)),HORIZONTAL_ALIGNMENT_CENTER if width>0 else HORIZONTAL_ALIGNMENT_LEFT,width,px,color)
 
 func panel(x,y,w,h):
-	draw_rect(Rect2(x,y,w,h),INK)
-	draw_rect(Rect2(x,y,4,h),TEAL)
+	rounded(Rect2(x,y,w,h),Color("985530"),12)
+	rounded(Rect2(x+2,y+2,w-4,h-4),INK,10)
 
 func _draw():
 	var g=game
 	if g==null: return
 	if g.state=="menu":
-		draw_rect(Rect2(0,0,1280,720),Color(0.04,0.13,0.16,0.22))
-		panel(55,86,471,539)
-		label("P I N E   V A L L E Y     /     S O L O",92,143,16,TEAL)
-		label("SMASH",86,234,80)
-		label("HOUSE",86,307,80,GOLD)
-		label("Build by day. Steal by night.",92,365,21)
-		label("Most wealth stored at 15:00 wins.",92,395,21)
-		label("PRESS   1   /   2   /   3      TO SET RIVALS",92,453,15,TEAL)
-		for i in 3:
-			draw_rect(Rect2(92+i*128,473,115,38),GOLD if g.bots==i+1 else Color("29454a"))
-			label("%d AI"%(i+1),92+i*128,499,18,INK if g.bots==i+1 else WHITE,115)
-		label("ENTER    /    Start match",92,575,24)
-		label("ESC    Controls & pause",1000,675,17)
+		rounded(Rect2(47,39,466,637),Color("49251a"),28)
+		rounded(Rect2(53,44,454,624),Color("97572f"),24)
+		rounded(Rect2(60,50,440,610),Color("49281bf9"),19)
+		label("NUT & RUN",64,125,65,GOLD,432)
+		label("Build by day, raid by moonlight",60,164,20,WHITE,440)
+		for i in 7:
+			var y=192+i*52
+			var r=Rect2(76,y,409,46)
+			var hover=r.has_point(get_local_mouse_position())
+			rounded(r,Color("97532c" if hover else "673b25"),10)
+			label(g.Critters.LABELS[i],93,y+30,17,WHITE)
+			var choice=str(g.bots)+" AI" if i==6 else g.Critters.OPTIONS[i][g.outfit[i]]
+			label(choice,233,y+31,19,GOLD,188)
+			for side in [-1,1]:
+				var x=327+side*121
+				draw_polyline(PackedVector2Array([Vector2(x,y+16),Vector2(x+side*7,y+23),Vector2(x,y+30)]),GOLD,3,true)
+		var play=Rect2(76,573,409,65)
+		rounded(play,Color("ffcf63" if play.has_point(get_local_mouse_position()) else "f4ae49"),15)
+		label("Start heist    •    15 min",76,614,24,INK,409)
+		panel(665,620,520,53)
+		label("Stash the most treasure in your hollow to win.",665,654,19,WHITE,520)
 		return
 	var a=g.me
 	var left=ceili(g.rules.left)
@@ -48,7 +56,7 @@ func _draw():
 	var ranked=g.rules.players.duplicate()
 	ranked.sort_custom(func(x,y):return g.rules.score(x.id)>g.rules.score(y.id))
 	panel(24,20,225,54+ranked.size()*29)
-	label("HOUSE WEALTH",42,49,15,TEAL)
+	label("HOLLOW WEALTH",42,49,15,TEAL)
 	for i in ranked.size():
 		var r=ranked[i]
 		label(r.title,43,82+i*29,19,Color(g.COLORS[r.id]).lightened(0.3))
@@ -62,6 +70,14 @@ func _draw():
 		if point.distance_to(center)<72:
 			draw_circle(point,16,Color("408da4"))
 			draw_circle(point,6,Color("678e49"))
+	for oak in g.grove.elders:
+		var dot=center+(Vector2(oak.position.x,oak.position.z)-origin)*.54
+		if dot.distance_to(center)<80:
+			draw_line(dot,dot+Vector2.DOWN*5,GOLD,2)
+			draw_circle(dot,3.4,TEAL)
+	var cave=center+(Vector2(g.cave.x,g.cave.z)-origin)*.54
+	if cave.distance_to(center)<80:
+		draw_colored_polygon(PackedVector2Array([cave+Vector2.UP*6,cave+Vector2.RIGHT*4,cave+Vector2.DOWN*6,cave+Vector2.LEFT*4]),Color("ae94fa"))
 	for h in g.rules.homes:
 		if h.owner==0 or (left<=60 and h.owner>=0):
 			var point=center+((Vector2(h.pos.x,h.pos.z)-origin)*0.54).limit_length(77)
@@ -82,8 +98,10 @@ func _draw():
 		return
 	hotbar(g,cash)
 	if g.state in ["play","build"]:
-		draw_circle(Vector2(640,360),3,WHITE)
-		if g.impact>0: draw_arc(Vector2(640,360),10+14*(1-g.impact),0,TAU,32,Color(1.0,0.8,0.4,g.impact),3)
+		var target=g.aim_pixel()
+		draw_circle(target,4,INK)
+		draw_circle(target,2.8,WHITE)
+		if g.impact>0: draw_arc(target,10+14*(1-g.impact),0,TAU,32,Color(1.0,0.8,0.4,g.impact),3)
 		if g.removable!=null:
 			panel(512,395,256,36)
 			label("F   Remove "+g.removable.kind,512,419,16,GOLD,256)
@@ -123,11 +141,11 @@ func _draw():
 	if g.state=="pause":
 		panel(315,100,650,520)
 		label("FIELD GUIDE",361,165,34,GOLD)
-		var lines=["WASD    Move       Shift    Sprint       Ctrl    Bush disguise","Water    Space to rise, WASD to search below","Wheel    Equip       Left click    Use tool or fill with clay","E    Interact, deposit or board       Right click    Drop","Hands    Punch       Sprint + punch    Tackle","Q    Revive       H    Headlights       R    Reload","B    Build catalog       R    Rotate       Click    Place","F    Remove highlighted piece       PgUp/Dn    Floor","ESC    Resume"]
-		for i in lines.size(): label(lines[i],361,219+42*i,18,TEAL if i==8 else WHITE)
+		var lines=["WASD    Move       Shift    Sprint       Ctrl    Bush disguise","Water    Space to rise, WASD to search below","Wheel    Equip       Left click    Use tool or fill with clay","E    Interact, deposit or board       Right click    Drop","Hands    Punch       Sprint + punch    Tackle","Q    Revive       H    Headlights       R    Reload","B    Build catalog       R    Rotate       Click    Place","F    Remove highlighted piece       PgUp/Dn    Floor","Map    Green trees are elder oaks, purple marks the cave","ESC    Resume"]
+		for i in lines.size(): label(lines[i],361,215+39*i,18,TEAL if i==8 else WHITE)
 	if g.state=="end":
 		panel(300,218,680,268)
-		label("FINAL HOUSE WEALTH",300,281,20,TEAL,680)
+		label("FINAL HOLLOW WEALTH",300,281,20,TEAL,680)
 		label(g.rules.winners(),300,353,38,GOLD,680)
 		label("ENTER    /    New wilderness",300,440,21,WHITE,680)
 
@@ -142,7 +160,7 @@ func thumb(row,col,rect):
 		draw_texture_rect_region(atlas,rect,Rect2(col*192,row*144,192,144))
 
 func hotbar(g,cash):
-	rounded(Rect2(28,580,1224,118),Color("102429ef"),16)
+	rounded(Rect2(28,580,1224,118),Color("3b2118ef"),16)
 	label("HP  %d / 3"%g.me.hp,48,609,16,TEAL)
 	label("CARRIED   $%d"%cash,160,609,16,GOLD)
 	var verb="Use"
@@ -162,6 +180,7 @@ func hotbar(g,cash):
 			"Sword": hint="LMB   Slash"
 			"Rocket launcher": hint="LMB   Fire once"
 			"Lockpick set": hint="LMB   Bypass lock"
+			"Slingshot","Thorn bow","Web sling","Stink pod","Pinecone": hint="LMB   Launch"
 			"Shells": hint="LMB   Reload"
 	if g.sneak: hint="Bush    /    "+hint
 	if g.driving!=null: hint="Driving   /   %d km/h    Lights %s"%[roundi(absf(g.driving.speed)*3.6),"ON" if g.driving.lamps[0][0].visible else "OFF"]
@@ -171,7 +190,7 @@ func hotbar(g,cash):
 	for i in 26:
 		var x=44+45*i+(14 if i>=6 else 0)
 		var active=i==g.slot
-		rounded(Rect2(x,625,42,59),GOLD if active else Color("243b3d"),7)
+		rounded(Rect2(x,625,42,59),GOLD if active else Color("684129"),7)
 		if active: rounded(Rect2(x+2,627,38,55),Color("594936"),6)
 		if i<6:
 			thumb(5,i,Rect2(x,640,45,35))
@@ -191,7 +210,7 @@ func catalog_click(p):
 		game.close_catalog()
 		return
 	for t in game.TABS.size():
-		if Rect2(187,154+t*62,184,52).has_point(p):
+		if Rect2(187,146+t*54,184,52).has_point(p):
 			game.tab=t
 			return
 	var ids=game.catalog_items()
@@ -208,17 +227,18 @@ func catalog():
 		stock.append("%s  %d"%[resource,stack.count if stack!=null else 0])
 	var mouse=get_local_mouse_position()
 	draw_rect(Rect2(Vector2.ZERO,size),Color("04121685"))
-	rounded(Rect2(158,54,964,612),Color("11272bf9"),22)
+	rounded(Rect2(158,54,964,612),Color("402419f9"),22)
 	label("Workshop",191,109,32)
 	label("BUILD   /   "+g.TABS[g.tab].to_upper(),397,107,16,TEAL)
-	label("     ".join(stock),668,106,15,GOLD)
-	rounded(Rect2(1051,77,47,44),Color("284346"),10)
+	label("   ".join(stock.slice(0,5)),635,91,13,GOLD)
+	label("   ".join(stock.slice(5)),635,114,13,GOLD)
+	rounded(Rect2(1051,77,47,44),Color("824828"),10)
 	label("×",1051,108,25,WHITE,47)
-	draw_line(Vector2(188,131),Vector2(1090,131),Color("426060"))
+	draw_line(Vector2(188,131),Vector2(1090,131),Color("c18048"))
 	for i in g.TABS.size():
-		var r=Rect2(187,154+i*62,184,52)
+		var r=Rect2(187,146+i*54,184,52)
 		var selected=i==g.tab
-		rounded(r,TEAL if selected else (Color("355255") if r.has_point(mouse) else Color("20393c")),9)
+		rounded(r,TEAL if selected else (Color("925931") if r.has_point(mouse) else Color("62351e")),9)
 		label(g.TABS[i],207,r.position.y+33,18,INK if selected else WHITE)
 
 	label("R   Rotate",191,538,15)
@@ -231,10 +251,10 @@ func catalog():
 		var hover=rect.has_point(mouse)
 		var p=rect.position
 		if hover: rounded(rect.grow(2),GOLD)
-		rounded(rect,Color("385657") if hover else Color("254145"),12)
-		thumb(7 if g.tab==5 else g.tab,i,Rect2(p.x+58,p.y+1,109,82) if g.tab<3 else Rect2(p.x+44,p.y+1,137,103))
+		rounded(rect,Color("85502b") if hover else Color("59331e"),12)
+		thumb(9 if g.tab==6 else 7 if g.tab==5 else g.tab,i,Rect2(p.x+58,p.y+1,109,82) if g.tab<3 else Rect2(p.x+44,p.y+1,137,103))
 		label(g.BUILD[id],p.x+13,rect.end.y-14,16)
 		var resource=g.resource_for(id)
 		var stack=g.supply(g.me,resource)
-		label("%d %s"%[g.COST[id],resource],p.x+149,rect.end.y-14,13,GOLD if stack!=null and stack.count>=g.COST[id] else Color("ffae8c"))
+		label("%d %s"%[g.COST[id],resource],p.x+136,rect.end.y-14,13,GOLD if stack!=null and stack.count>=g.COST[id] else Color("ffae8c"))
 	label("Your view stays in third person while placing.    •    Right-click to change pieces.",191,637,15,TEAL)

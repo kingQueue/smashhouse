@@ -8,7 +8,6 @@ var boats=[]
 var boulders=[]
 var rock_meshes=[]
 var tree_batches=[]
-var hiker = JSON.parse_string(FileAccess.get_file_as_string("res://art/hiker.json"))
 var daylight := DirectionalLight3D.new()
 var sky := Environment.new()
 const STARTS=[Vector3(-23,0,103),Vector3(24,0,-103),Vector3(-101,0,-46),Vector3(103,0,34)]
@@ -47,30 +46,6 @@ func box(parent: Node, p: Vector3, size: Vector3, color: String, solid=false):
 		shape.position = p
 	return node
 
-func person(parent, coat):
-	var model = Node3D.new()
-	parent.add_child(model)
-	for part in hiker:
-		var pivot = Node3D.new()
-		model.add_child(pivot)
-		pivot.name = part
-		pivot.position.y = 1.24 if part.begins_with("arm") else (0.67 if part.begins_with("leg") else 0.0)
-		for color in hiker[part]:
-			var data = hiker[part][color]
-			var st = SurfaceTool.new()
-			st.begin(Mesh.PRIMITIVE_TRIANGLES)
-			for idx in data[1]:
-				var i = int(idx)*3
-				st.add_vertex(Vector3(data[0][i],data[0][i+1],data[0][i+2]))
-			st.generate_normals()
-			st.index()
-			var piece = MeshInstance3D.new()
-			pivot.add_child(piece)
-			piece.mesh = st.commit()
-			piece.position.y = -pivot.position.y
-			piece.material_override = paint(coat if color == "coat" else color)
-	return model
-
 func height(x: float, z: float) -> float:
 	var point = Vector2(x,z)
 	var r = point.length()
@@ -84,8 +59,9 @@ func height(x: float, z: float) -> float:
 		water=maxf(water,smoothstep(10,15,d+irregular)*(1-smoothstep(26,32,d+2.3*irregular)))
 	return lerpf(hills,-4.5,water)
 
+var flood=0.0
 func submerged(p):
-	return p.y<WATER and shore_height(p)<WATER
+	return p.y<WATER+flood and shore_height(p)<WATER
 
 func at(x,z):
 	return Vector3(x,height(x,z),z)
@@ -104,26 +80,31 @@ func forest():
 	add_child(trunk_body)
 	for i in 2800:
 		var p = at(randf_range(-238,238),randf_range(-238,238))
+		if p.distance_to(Vector3(-38,0,5))<10: continue
 		if p.y < -0.1 or p.y > 46 or p.length()<9 or p.distance_to(Vector3(-29,0,32))<8: continue
 		if absf(p.z)<10 and absf(p.x)<15: continue
-		if lodge_site(p): continue
+		if lodge_site(p) or STARTS.any(func(h):return p.distance_to(h)<15): continue
 		if p.distance_to(Vector3(-28,0,38))<10: continue
 		if p.distance_to(Vector3(5,0,-36))<18: continue
 		if absf(p.z)<2 and p.x>30: continue
+		if p.z>30 and p.x>0 and p.x<50 and i%4: continue
+		if preload("res://grove.gd").SITES.any(func(s):return s.distance_to(p)<6): continue
 		trees.append([p,randf_range(0.55,1.55),0])
 	tree_slots.resize(trees.size())
 	for tree in trees:
 		var trunk=CollisionShape3D.new()
 		trunk.shape=CylinderShape3D.new()
 		trunk.shape.radius=0.33*tree[1]
-		trunk.shape.height=2.9*tree[1]
+		trunk.shape.height=6.9*tree[1]
 		trunk.position=tree[0]+Vector3.UP*trunk.shape.height/2
 		trunk_body.add_child(trunk)
 		trunks.append(trunk)
 	for variant in 6:
 		var ids=[]
 		for i in trees.size():
-			if i%6==variant: ids.append(i)
+			var p=trees[i][0]
+			var family=5 if p.x< -50 and p.z>0 else (i%3*2 if p.z< -40 else (1 if i%2 else 3))
+			if family==variant: ids.append(i)
 		var batch=MultiMeshInstance3D.new()
 		var mm=MultiMesh.new()
 		mm.transform_format=MultiMesh.TRANSFORM_3D
@@ -133,7 +114,7 @@ func forest():
 			var i=ids[j]
 			tree_slots[i]=[variant,j]
 			var scale_factor=trees[i][1]
-			mm.set_instance_transform(j,Transform3D(Basis(Vector3.UP,i*1.77).scaled(Vector3.ONE*scale_factor),trees[i][0]))
+			mm.set_instance_transform(j,Transform3D(Basis(Vector3.UP,i*1.77).scaled(Vector3(1.17,2.44,1.17)*scale_factor),trees[i][0]))
 		batch.multimesh=mm
 		add_child(batch)
 		tree_batches.append(batch)
@@ -253,7 +234,7 @@ func stone(p,size,solid=true,ore_override=-1):
 		if ore:
 			for i in 5:
 				var v=Vector3(0.34*size.x,0.18*size.y,0).rotated(Vector3.UP,i*TAU/5)
-				facet(body,v,Vector3.ONE*size.y*0.31,"63bfc9")
+				facet(body,v,Vector3.ONE*size.y*0.31,"ef9d2e")
 		deposits.append({"node":body,"model":obj,"pos":p,"hp":rock_hits(size),"ore":ore,"size":size})
 		boulders.append(p)
 	return obj
@@ -417,20 +398,29 @@ func skiff(p):
 	boat.position=p
 	boat.rotation.y=-PI/2
 	boats.append(boat)
-	ball(boat,Vector3(0,-0.28,0),Vector3(1.85,0.75,4.1),"734226")
+	facet(boat,Vector3(0,-0.28,0),Vector3(2.5,.85,5.3),"568123")
 	for side in [-1,1]:
-		box(boat,Vector3(side*0.78,0.07,0),Vector3(0.15,0.55,3.35),"914526").rotation.z=-side*0.18
+		box(boat,Vector3(side*0.78,0.07,0),Vector3(0.15,0.55,3.35),"74a338").rotation.z=-side*0.18
 		box(boat,Vector3(side*0.78,0.36,0),Vector3(0.17,0.07,3.38),"dfac65")
 		box(boat,Vector3(0,0.24,side*0.86),Vector3(1.65,0.14,0.39),"d49e57")
 		box(boat,Vector3(0,0.06,side*1.65),Vector3(1.6,0.5,0.14),"935830")
 
 func landscape():
+	for i in 105:
+		var p=at(64+sin(i*.056)*8+(-4.8 if i%2 else 4.8),88+i)
+		p.y=shore_height(p)
+		for j in 3:
+			var base=p+Vector3.RIGHT*j*.27
+			beam(self,base,base+Vector3.UP*3.2,.068,"809343")
+			facet(self,base+Vector3.UP*3.1,Vector3(.28,1,.28),"724121")
 	for i in 7: rock_meshes.append(rock_mesh())
 	stone(Vector3(-13,0.3,21),Vector3(2.5,2.1,2.2))
 	stone(Vector3(-16,0.3,16),Vector3(2.3,2.2,2.4))
 	for i in 345:
 		var p=at(randf_range(-198,198),randf_range(-198,198))
 		if p.y<0 or p.y>29 or absf(p.z)<5: continue
+		if preload("res://grove.gd").SITES.any(func(s):return s.distance_to(p)<6): continue
+		if p.distance_to(Vector3(-38,0,5))<10: continue
 		if absf(p.z)<10 and absf(p.x)<15: continue
 		if lodge_site(p) or p.distance_to(Vector3(5,0,-36))<17: continue
 		var s=randf_range(1.2,4.1)
@@ -442,11 +432,11 @@ func landscape():
 		add_child(base)
 		base.position=spot
 		camps.append(base)
-		decorate(base,"Campfire")
-		for i in 3:
-			var p=Vector3(0,0.19,1.84+i*0.32)
-			beam(base,p-Vector3.RIGHT*1.13,p+Vector3.RIGHT*1.1,0.21,"7d492d")
-			beam(base,p+Vector3.RIGHT*1.1,p+Vector3.RIGHT*1.12,0.16,"e8b568")
+		for i in 6:
+			var pos=Vector3(1.2*sin(i),0,1.2*cos(i))
+			beam(base,pos,pos+Vector3.UP*2.3,.065,"578733")
+			for j in 5: facet(base,pos+Vector3(.31*sin(j*1.257),2.36,.31*cos(j*1.257)),Vector3(.57,.31,.57),"fff1db")
+			facet(base,pos+Vector3.UP*2.44,Vector3(.49,.37,.49),"ed9a14")
 		for i in 5:
 			var p=Vector3(-2.2+0.31*i,0,0.93+0.42*sin(i*3.1))
 			beam(base,p,p+Vector3.UP*0.21,0.045,"f0dcb8")
@@ -457,56 +447,6 @@ func landscape():
 		while p.y<0 or lodge_site(p): p=at(randf_range(-112,112),randf_range(-112,112))
 		animal(0 if i<8 else (1 if i<13 else 2),p)
 
-
-var crash=false
-
-func aircraft():
-	crash=true
-	var hull=StaticBody3D.new()
-	add_child(hull)
-	hull.position=Vector3(5,1.53,-36)
-	hull.rotation=Vector3(-0.105,0.45,-0.14)
-	var shape=CollisionShape3D.new()
-	shape.shape=CapsuleShape3D.new()
-	shape.shape.radius=1.62
-	shape.shape.height=17
-	shape.rotation.x=PI/2
-	hull.add_child(shape)
-	var shell="c9caca"
-	var stripe="bb472c"
-	var glass="1a3640"
-	ball(hull,Vector3.ZERO,Vector3(3.8,3.9,20),shell)
-	ball(hull,Vector3(0,0.34,-6.5),Vector3(3.25,2.7,5.9),shell)
-	ball(hull,Vector3(0,0.98,-7.49),Vector3(3.04,1.19,3.3),glass)
-	for side in [-1,1]:
-		for i in 9:
-			var z=i*1.14-4.95
-			var x=sqrt(1-pow(z/10,2))*1.87
-			ball(hull,Vector3(side*x,0.43,z),Vector3(0.16,0.48,0.54),glass)
-			box(hull,Vector3(side*x,0.04,z),Vector3(0.08,0.21,1.17),stripe)
-		var wing=Node3D.new()
-		hull.add_child(wing)
-		wing.rotation.z=side*0.08
-		wing.rotation.y=-side*0.13
-		box(wing,Vector3(side*6,0,0),Vector3(10,0.27,3.45),shell)
-		var panel=CollisionShape3D.new()
-		panel.shape=BoxShape3D.new()
-		panel.shape.size=Vector3(10,0.3,3.45)
-		hull.add_child(panel)
-		panel.transform=wing.transform*Transform3D(Basis.IDENTITY,Vector3(side*6,0,0))
-		box(wing,Vector3(side*10.6,0.06,0),Vector3(0.86,0.36,3.47),stripe)
-		box(wing,Vector3(side*10.92,0.47,0),Vector3(0.14,0.95,3.45),stripe)
-		for i in 5: box(wing,Vector3(side*(2+i*1.95),0.14,0),Vector3(0.036,0.04,3.44),"70808a")
-		ball(wing,Vector3(5*side,-0.56,-0.99),Vector3(1.66,1.62,3.8),stripe)
-		ball(wing,Vector3(5*side,-0.56,-2.56),Vector3(1.42,1.42,0.35),glass)
-		for i in 3: box(wing,Vector3(5*side,-0.56,-2.86),Vector3(0.13,2.6,0.11),"3a4142").rotation.z=i*PI/3
-		ball(wing,Vector3(5*side,-0.56,-2.94),Vector3.ONE*0.49,shell)
-	box(hull,Vector3(0,1,8.4),Vector3(7.9,0.21,1.88),shell)
-	box(hull,Vector3(0,2.03,8.39),Vector3(0.25,4.62,2.16),stripe).rotation.x=0.46
-	box(hull,Vector3(0,3.65,9.24),Vector3(0.28,0.42,2.14),shell)
-	for i in 13:
-		var p=Vector3(randf_range(-9,9),0.23,randf_range(-29,-23))
-		box(self,p,Vector3(randf_range(0.3,1.8),0.23,0.47),[stripe,shell,glass].pick_random()).rotation.y=randf()*PI
 
 func flag(parent,color):
 	var pole=Node3D.new()
@@ -519,17 +459,16 @@ func flag(parent,color):
 	return pole
 
 func extension(parent,style):
-	var siding="d5d6c4" if style==2 else "84513a"
+	var siding="a16c40" if style==2 else "84513a"
 	box(parent,Vector3(0,-0.08,-6),Vector3(6,0.25,6),"674535",true)
 	box(parent,Vector3(0,1.5,-9),Vector3(6,3,0.18),siding,true)
 	for sign_x in [-1,1]:
 		box(parent,Vector3(sign_x*3,1.5,-6),Vector3(0.18,3,6),siding,true)
 		box(parent,Vector3(sign_x*3,1.6,-6),Vector3(0.24,1.37,3.4),"2e5661")
 		for z in [-7.7,-6,-4.3]: box(parent,Vector3(sign_x*3,1.6,z),Vector3(0.31,1.46,0.09),"f6e4ba")
-		if style==2:
-			for z in [-4.6,-7.6]:
-				ball(parent,Vector3(sign_x*3,0.32,z),Vector3(0.47,1.22,1.22),"242627")
-				ball(parent,Vector3(sign_x*3.17,0.32,z),Vector3(0.24,0.7,0.7),"969692")
+		for z in [-4.6,-6.3,-7.8]:
+			beam(parent,Vector3(sign_x*3,1.36,z),Vector3(sign_x*4,0,z),.46,"724329")
+			facet(parent,Vector3(sign_x*3,3.11,z),Vector3(2.4,.7,2.7),"688933")
 	box(parent,Vector3(0,3.1,-6),Vector3(6.5,0.22,6.5),"4c5a5b" if style==2 else "643829",true)
 	box(parent,Vector3(-1.8,0.32,-7.5),Vector3(1.86,0.65,2.8),"8c6242",true)
 	box(parent,Vector3(-1.8,0.74,-7.5),Vector3(1.9,0.18,2.83),"567974")

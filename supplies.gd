@@ -1,6 +1,6 @@
 extends RefCounted
 
-const EXTRA=["Sword","Lockpick set","Shotgun","Rocket launcher","Shells","Sunken crown"]
+const EXTRA=["Sword","Lockpick set","Shotgun","Rocket launcher","Shells","Sunken crown","Slingshot","Pinecone","Thorn bow","Stink pod","Web sling"]
 const LODGES=[Vector3(-81,0,63),Vector3(-43,0,-57),Vector3(38,0,70),Vector3(82,0,-55)]
 var reserves={}
 var cooldown=0.0
@@ -105,11 +105,27 @@ func tick(g,dt):
 func model(w,title):
 	var n=Node3D.new()
 	match title:
+		"Slingshot","Web sling","Thorn bow":
+			var bow=title=="Thorn bow"
+			var center=Vector3.UP*.59
+			w.beam(n,center,Vector3.UP*.14,.082,"965020")
+			for side in [-1,1]:
+				var end=center+Vector3(0,.78*side,.31) if bow else center+Vector3(.375*side,.42,0)
+				w.beam(n,center,end,.065,"965020")
+				w.beam(n,end,center+Vector3.BACK*.56,.027,"fef0d1")
+				w.facet(n,end,Vector3.ONE*.17,"80a135")
+			w.facet(n,center+Vector3.BACK*.56,Vector3.ONE*.35,"f8f4ff" if title=="Web sling" else "bf7323")
+		"Stink pod","Pinecone":
+			for i in 21:
+				var pos=Vector3(.19*sin(i*2.4),.21+i*.037,.19*cos(i*2.4))
+				w.facet(n,pos,Vector3(.34,.39,.34),("ad742e" if i%2 else "855026") if title=="Pinecone" else "94b137")
+			w.beam(n,Vector3.UP*.84,Vector3(.1,1.24,0),.064,"543820")
 		"Sword":
+			for j in 6: w.beam(n,Vector3.UP*(.58+j*.14),Vector3(.19 if j%2 else -.19,.74+j*.14,0),.047,"487730")
 			w.box(n,Vector3.UP*.23,Vector3(.12,.42,.12),"774a2e")
 			w.box(n,Vector3.UP*.43,Vector3(.6,.12,.18),"ebba56")
-			w.box(n,Vector3.UP*1.02,Vector3(.19,1.1,.09),"c7efff")
-			w.box(n,Vector3.UP*1.55,Vector3(.134,.134,.09),"c7efff").rotation.z=PI/4
+			w.box(n,Vector3.UP*1.02,Vector3(.19,1.1,.09),"84ab42")
+			w.box(n,Vector3.UP*1.55,Vector3(.134,.134,.09),"84ab42").rotation.z=PI/4
 		"Lockpick set":
 			w.box(n,Vector3.UP*.25,Vector3(.78,.44,.18),"6b3923")
 			for j in 3:
@@ -118,17 +134,18 @@ func model(w,title):
 		"Shotgun","Rocket launcher":
 			if title=="Shotgun":
 				w.box(n,Vector3(0,.38,.55),Vector3(.21,.33,.76),"9b5429")
-				for x in [-.09,.09]: w.beam(n,Vector3(x,.5,.31),Vector3(x,.5,-1.09),.095,"424f5d")
+				for x in [-.09,.09]: w.beam(n,Vector3(x,.5,.31),Vector3(x,.5,-1.09),.095,"789436")
 				w.box(n,Vector3(0,.38,-.48),Vector3(.25,.15,.48),"e49a45")
 			else:
 				w.beam(n,Vector3(0,.5,.89),Vector3(0,.5,-1.13),.24,"59723f")
 				for z in [-1.15,.8]: w.beam(n,Vector3(0,.5,z),Vector3(0,.5,z+.16),.29,"333b44")
-				w.box(n,Vector3(0,.74,-.23),Vector3(.15,.25,.19),"dda735")
+				w.facet(n,Vector3(0,.5,-1.16),Vector3(.92,.92,.54),"d34935")
+				for j in 6: w.facet(n,Vector3(.32*cos(j),.5+.32*sin(j),-1.29),Vector3.ONE*.155,"ffedd8")
 			w.box(n,Vector3(0,.23,0),Vector3(.17,.36,.18),"333843")
 		"Shells":
 			for i in 3:
 				var base=Vector3((i-1)*.22,.1,0)
-				w.beam(n,base,base+Vector3.UP*.42,.11,"ce4328")
+				w.facet(n,base+Vector3.UP*.24,Vector3(.22,.55,.24),"d8a43b")
 				w.beam(n,base,base+Vector3.UP*.12,.12,"f4c54a")
 		"Sunken crown":
 			w.beam(n,Vector3.UP*.28,Vector3.UP*.48,.53,"ffc840")
@@ -179,6 +196,25 @@ func use(g,tool):
 	var space=g.get_world_3d().direct_space_state
 	var hit=space.intersect_ray(query)
 	match tool.title:
+		"Slingshot","Web sling","Thorn bow","Pinecone","Stink pod":
+			var pod=tool.title in ["Pinecone","Stink pod"]
+			var arrow=tool.title=="Thorn bow"
+			var n=Node3D.new()
+			g.world.add_child(n)
+			n.position=start
+			n.quaternion=Quaternion(Vector3.FORWARD,aim)
+			if arrow:
+				g.world.beam(n,Vector3.BACK*.46,Vector3.FORWARD*.45,.034,"8d522a")
+				g.world.facet(n,Vector3.FORWARD*.45,Vector3(.13,.13,.35),"95c642")
+			else:
+				var tint="d89a47"
+				if tool.title=="Web sling": tint="f4eeee"
+				if tool.title=="Stink pod": tint="b3db3f"
+				g.world.facet(n,Vector3.ZERO,Vector3.ONE*(.42 if pod else .23),tint)
+			g.shots.append({"kind":tool.title,"body":n,"v":aim*(17 if pod else 45 if arrow else 31)+Vector3.UP*(4 if pod else 0),"life":1.45,"source":a.body.get_rid(),"owner":a.id,"pod":pod})
+			a.cool=.72 if arrow or pod else .43
+			g.swing_time=.32
+			if pod: consume(g,tool)
 		"Lockpick set":
 			g.closest_action()
 			var b=g.action.get("b")
@@ -220,7 +256,7 @@ func use(g,tool):
 		"Rocket launcher":
 			var round_node=g.world.ball(g.world,start,Vector3(.32,.32,.83),"db4832")
 			round_node.quaternion=Quaternion(Vector3.FORWARD,aim)
-			g.world.ball(round_node,Vector3.BACK*.61,Vector3(.7,.7,1.1),"ffb735")
+			g.world.ball(round_node,Vector3.BACK*.32,Vector3(.78,.78,.42),"ffe4ae")
 			g.shots.append({"body":round_node,"v":aim*36,"life":4.5,"source":a.body.get_rid(),"owner":a.id,"rocket":true})
 			a.cool=.8
 			g.impact=1
@@ -271,3 +307,27 @@ func explode(g,hit):
 	if hit.collider.collision_layer&2:
 		var inside=pos-hit.normal*.06
 		g.excavate(g.world.earth.tile(inside),floori(inside.y/3)*3)
+
+func strike(g,shot,hit):
+	var p=hit.position if hit else shot.body.position
+	if shot.kind=="Pinecone" and hit:
+		explode(g,hit)
+		return
+	var cloud=shot.kind in ["Stink pod","Web sling","Pinecone"]
+	if cloud:
+		var tint="efefe8" if shot.kind=="Web sling" else "a5c83f" if shot.kind=="Stink pod" else "ed9e3d"
+		for j in 10:
+			var v=Vector3(cos(j*2.4),.2+sin(j),sin(j*2.4))
+			var puff=g.world.facet(g.world,p,Vector3.ONE*.43,tint)
+			var tween=g.create_tween()
+			tween.tween_property(puff,"position",p+v*(1.6 if shot.kind=="Web sling" else 3.6),.38)
+			tween.tween_property(puff,"scale",Vector3.ONE*.01,.48)
+			tween.tween_callback(puff.queue_free)
+	for a in g.rules.players:
+		if a.id==shot.owner: continue
+		var away=a.body.position+Vector3.UP-p
+		if cloud and away.length()<(2.3 if shot.kind=="Web sling" else 4.5):
+			if shot.kind=="Web sling": a.web=2.3
+			elif shot.kind=="Stink pod": a.push=away.normalized()*17; a.web=.88
+			else: g.hurt(a,away,2)
+		elif hit and hit.collider==a.body: g.hurt(a,shot.v,2 if shot.kind=="Thorn bow" else 1)

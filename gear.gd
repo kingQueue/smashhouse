@@ -13,9 +13,9 @@ static func create(w,b):
 		cage.shape.size=Vector3(1.52,1.18,1.53)
 		cage.position=Vector3.UP*1.43
 		n.add_child(cage)
-		w.box(n,Vector3(0,0.58,0),Vector3(1.54,0.54,2.93),"27343a",true)
-		w.box(n,Vector3(0,0.89,-0.94),Vector3(1.56,0.36,1.17),"ee862a",true)
-		w.box(n,Vector3(0,0.8,1.14),Vector3(1.48,0.54,0.6),"d95821",true)
+		w.box(n,Vector3(0,0.58,0),Vector3(1.54,0.54,2.93),"713f26",true)
+		w.box(n,Vector3(0,0.89,-0.94),Vector3(1.56,0.36,1.17),"ba7e39",true)
+		w.box(n,Vector3(0,0.8,1.14),Vector3(1.48,0.54,0.6),"965025",true)
 		w.box(n,Vector3(0,0.97,0.48),Vector3(0.85,0.8,0.15),"49362a")
 		for x in [-0.74,0.74]:
 			for z in [-0.99,0.99]:
@@ -23,18 +23,21 @@ static func create(w,b):
 				n.add_child(wheel)
 				wheel.position=Vector3(x,0.48,z)
 				b.wheels.append(wheel)
+				var axis=Vector3.RIGHT*signf(x)
+				w.facet(wheel,axis*.244,Vector3(.31,.78,.78),"7e4a24")
+				w.beam(wheel,axis*.33,axis*.5,.077,"503323")
 				var contact=CollisionShape3D.new()
 				contact.shape=SphereShape3D.new()
 				contact.shape.radius=0.48
 				contact.position=wheel.position
 				n.add_child(contact)
-				w.beam(wheel,Vector3.LEFT*0.24,Vector3.RIGHT*0.24,0.48,"23242a")
-				w.beam(wheel,Vector3.LEFT*0.255,Vector3.RIGHT*0.255,0.26,"a2afa9")
+				w.beam(wheel,Vector3.LEFT*0.24,Vector3.RIGHT*0.24,0.48,"b27338")
+				w.beam(wheel,Vector3.LEFT*0.255,Vector3.RIGHT*0.255,0.26,"e7ad60")
 				for i in 12:
-					var tread=w.box(wheel,Vector3.UP.rotated(Vector3.RIGHT,i*PI/6)*0.434,Vector3(0.47,0.095,0.15),"32373b")
+					var tread=w.box(wheel,Vector3.UP.rotated(Vector3.RIGHT,i*PI/6)*0.434,Vector3(0.47,0.095,0.15),"653a22")
 					tread.rotation.x=i*PI/6
-				w.beam(n,Vector3(x,0.85,z),Vector3(x,2.04,z*0.53),0.064,"354049")
-			w.beam(n,Vector3(x,2.04,-0.53),Vector3(x,2.04,0.53),0.065,"374349")
+				w.beam(n,Vector3(x,0.85,z),Vector3(x,2.04,z*0.53),0.064,"905324")
+			w.beam(n,Vector3(x,2.04,-0.53),Vector3(x,2.04,0.53),0.065,"764529")
 			var lens=w.box(n,Vector3(x*0.7,0.9,-1.54),Vector3(0.34,0.18,0.07),"ffeb94")
 			lens.material_override=lens.material_override.duplicate()
 			lens.material_override.emission=Color("fff8ba")
@@ -49,8 +52,8 @@ static func create(w,b):
 			lamp.visible=false
 			b.lamps.append([lamp,lens])
 			w.box(n,Vector3(x*0.7,0.93,1.45),Vector3(0.29,0.13,0.06),"ff342a")
-		for z in [-0.53,0.53]: w.beam(n,Vector3(-0.74,2.04,z),Vector3(0.74,2.04,z),0.06,"39434a")
-		w.box(n,Vector3(0,0.53,-1.53),Vector3(1.85,0.14,0.17),"9aa5a9")
+		for z in [-0.53,0.53]: w.beam(n,Vector3(-0.74,2.04,z),Vector3(0.74,2.04,z),0.06,"5e3922")
+		w.box(n,Vector3(0,0.53,-1.53),Vector3(1.85,0.14,0.17),"b27339")
 		return
 	var tower=b.kind=="Guard tower"
 	b.height=6.38 if tower else 1.17
@@ -87,7 +90,7 @@ static func create(w,b):
 			w.beam(b.barrel,Vector3.BACK*0.51,Vector3.RIGHT*sign_x*0.79,0.065,"4f2922")
 			w.beam(b.barrel,Vector3.RIGHT*sign_x*0.79,Vector3.FORWARD*0.44,0.018,"f7e190")
 	else:
-		w.beam(b.barrel,Vector3.FORWARD*0.58,Vector3.BACK*1.32,0.39,"333e4a")
+		w.beam(b.barrel,Vector3.FORWARD*0.58,Vector3.BACK*1.32,0.39,"714324")
 		for z in [-0.48,0.13,1.2]: w.beam(b.barrel,Vector3.BACK*z,Vector3.BACK*(z+0.13),0.41,"e4a542")
 		w.beam(b.barrel,Vector3.BACK*1.33,Vector3.BACK*1.35,0.27,"151824")
 

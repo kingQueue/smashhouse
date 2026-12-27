@@ -44,8 +44,8 @@ func run():
 	g.yaw=-PI/2
 	press(g,KEY_B)
 	assert(g.state=="catalog")
-	for i in 5:
-		g.hud.catalog_click(Vector2(208,169+i*62))
+	for i in g.TABS.size():
+		g.hud.catalog_click(Vector2(208,169+i*54))
 		assert(g.tab==i and not g.catalog_items().is_empty())
 	g.tab=0
 	g.hud.catalog_click(g.hud.card(5).get_center())
