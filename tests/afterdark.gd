@@ -16,9 +16,9 @@ func run():
 		assert(g.fx.samples[cue].get_length()>.09)
 	for title in g.supplies.EXTRA:
 		if title not in ["Shells","Sunken crown"]: assert(g.fx.WEAPONS[title] in g.fx.samples)
-	for tab in 6:
+	for tab in 7:
 		g.tab=tab
-		for id in g.catalog_items(): assert(id in [4,5,6,9,12,14,15,16,20,22,24,25,26,27,28,29,30,31,32,33])
+		for id in g.catalog_items(): assert(id in [4,5,6,9,12,14,15,16,20,22,24,25,26,27,28,29,30,31,32,33,34,35,36,37])
 	for i in 32:
 		a.body.position=g.world.trees[i][0]
 		g.damage_tree(i,1,a)
@@ -56,7 +56,7 @@ func run():
 	beast.tick(g,.02)
 	assert(beast.danger and beast.blend>0)
 	a.body.position=h.pos+Vector3.UP*.15
-	beast.body.position=h.pos+Vector3.BACK*4
+	beast.body.position=h.pos+Vector3.BACK*(g.Hollow.R+1.1)
 	for i in 90: beast.tick(g,.02)
 	assert(not beast.danger and beast.blend==0 and not beast.sheltered(g,beast.body.position))
 	assert(beast.sheltered(g,h.pos+Vector3.UP*3.5))

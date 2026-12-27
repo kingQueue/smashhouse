@@ -29,7 +29,7 @@ func populate(g):
 		if h.owner!=-1: continue
 		var found=rare(randf())
 		g.drop(h.pos+Vector3(1.44,.1,1.35),item(found) if found!="" else g.treasure())
-		if randf()<.16: g.part(h,"Dune buggy",h.pos+Vector3(4.8,0,1),0)
+		if randf()<.16: g.part(h,"Dune buggy",h.pos+Vector3(6.8,0,1),0)
 	for center in w.LAKES:
 		var angle=randf()*TAU
 		for i in 2:
@@ -59,6 +59,7 @@ func available(g,p):
 	for a in g.rules.players:
 		if g.flat_dist(p,a.body.position)<10: return false
 	for b in g.pieces:
+		if b.kind=="Branch room" and g.flat_dist(b.pos+b.node.basis.z*2.7,p)<5: return false
 		var radius=5 if b.kind in ["Foundation","Guard tower","Deck","Roof","Gable roof","Flat roof"] else 3.6
 		if g.flat_dist(b.pos,p)<radius: return false
 	return true

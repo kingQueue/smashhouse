@@ -130,7 +130,8 @@ func _draw():
 					label("UP" if tip>0 else "DOWN",at.x-34,at.y+5,14,GOLD if tip>0 else TEAL,68)
 			label("%s   /   %s     %d %s     Floor %d     %s"%[g.TABS[g.tab],g.BUILD[g.selection],g.COST[g.selection],g.resource_for(g.selection),g.level,"Click to build" if valid else "Cannot place here"],254,532,16,TEAL if valid else GOLD,772)
 			var rot=g.edge_turn if g.edge!=null else (g.wall_turn if g.wall_turn>=0 else g.turn)
-			label("Facing %s    /    R   Rotate      PgUp / PgDn   Floor      RMB   Catalog      Esc   Exit"%["North","West","South","East"][rot%4],254,552,14,WHITE,772)
+			if g.selection==g.BRANCH: label("Aim at a side or back wall from inside your hollow. Leave space outside.",254,552,14,WHITE,772)
+			else: label("Facing %s    /    R   Rotate      PgUp / PgDn   Floor      RMB   Catalog      Esc   Exit"%["North","West","South","East"][rot%4],254,552,14,WHITE,772)
 	if g.state=="pick":
 		panel(441,181,398,355)
 		var c=Vector2(640,340)
@@ -248,7 +249,10 @@ func catalog():
 		rounded(r,TEAL if selected else (Color("925931") if r.has_point(mouse) else Color("62351e")),9)
 		label(g.TABS[i],207,r.position.y+33,18,INK if selected else WHITE)
 
-	if g.tab==2: label("Indoors only",398,348,18,GOLD)
+	if g.tab==2: label("Planters also grow outdoors. Hearths and lamps stay inside.",398,348,17,GOLD)
+	if g.tab==6:
+		label("Aim at a side or back wall from inside your hollow.",398,493,17,GOLD)
+		label("Gather cattails with E along lakes and rivers.",398,523,16,TEAL)
 	if g.tab==3: label("Load up to 3 pinecones at a launcher with E.",398,490,16,GOLD)
 	label("R   Rotate",191,538,15)
 	label("PgUp / Dn   Floor",191,565,15)
@@ -261,7 +265,7 @@ func catalog():
 		var p=rect.position
 		if hover: rounded(rect.grow(2),GOLD)
 		rounded(rect,Color("85502b") if hover else Color("59331e"),12)
-		thumb(7 if g.tab==5 else g.tab,i,Rect2(p.x+44,p.y+1,137,103))
+		thumb(9 if g.tab==6 else 7 if g.tab==5 else g.tab,i,Rect2(p.x+44,p.y+1,137,103))
 		label(g.BUILD[id],p.x+10,rect.end.y-14,13 if id==20 else 16)
 		var resource=g.resource_for(id)
 		var stack=g.supply(g.me,resource)

@@ -16,7 +16,7 @@ Collect honeycomb, wild berries, magical stones and lost trinkets. Sunken crowns
 
 ## Making a home
 
-Claim an empty hollow at its chest, convert a giant elder oak with teeth or build a new hollow from bark. A round trunk surrounds a central stash, curved shelves and a sleeping loft. Brick decorations are exclusive to enclosed home interiors. The workshop offers forest crossings, hollow homes, defenses, decorations and karts. Ladders and silk ropes connect a clear six-unit climb to a ledge. Place them beside an elder oak's southern branch. Each claimed home contributes to the same score. Rivals have a protected construction radius.
+Claim an empty hollow at its chest, convert a giant elder oak with teeth or build a new hollow from bark. A round trunk surrounds a central stash, curved shelves and a sleeping loft. The nine-unit trunk can grow an empty room on each side and one at the rear. Each extension protects occupants from the cryptid. Cattails harvested beside the river and lakes supply woven chairs and lamps. Both planter styles can be used outdoors. Other brick decorations stay inside. The workshop offers forest crossings, hollow homes, defenses, decorations and karts. Ladders and silk ropes connect a clear six-unit climb to a ledge. Place them beside an elder oak's southern branch. Each claimed home contributes to the same score. Rivals have a protected construction radius.
 
 ## Raiding
 

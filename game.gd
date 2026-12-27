@@ -9,8 +9,8 @@ const Hud = preload("res://hud.gd")
 const COLORS = ["ed753a","39a8ae","ae5596","e3b43c"]
 const ITEMS = ["Honeycomb","Moonstone","Antique watch","Golden duck","Wild berry","Sun seed"]
 const VALUES = [250,450,160,700,340,520]
-const BUILD = ["Foundation","Wall","Window","Door","Alarm","Turret","Spring trap","Display","Roof","Bridge","Deck","Stairs","Lantern","Fence","Campfire","Planter","Sign","Trapdoor","Gable roof","Flat roof","Cannon","Guard tower","Dune buggy","Floodlight","Light post","Hollow oak","Ladder","Silk rope","Leaf awning","Moss cushion","Shell chime","Brick hearth","Brick planter","Brick lamp"]
-const COST = [4,2,2,3,2,4,2,2,3,2,3,2,2,2,3,1,1,3,3,2,6,8,8,3,2,6,3,2,3,2,2,4,2,3]
+const BUILD = ["Foundation","Wall","Window","Door","Alarm","Turret","Spring trap","Display","Roof","Bridge","Deck","Stairs","Lantern","Fence","Campfire","Planter","Sign","Trapdoor","Gable roof","Flat roof","Cannon","Guard tower","Dune buggy","Floodlight","Light post","Hollow oak","Ladder","Silk rope","Leaf awning","Moss cushion","Shell chime","Brick hearth","Brick planter","Brick lamp","Branch room","Chair","Table","Reed lamp"]
+const COST = [4,2,2,3,2,4,2,2,3,2,3,2,2,2,3,1,1,3,3,2,6,8,8,3,2,6,3,2,3,2,2,4,2,3,8,2,3,3]
 const SPRINT=10.4
 const JUMP=8.5
 const GRAVITY=16.2
@@ -32,6 +32,9 @@ var posts=[]
 var next_style=0
 var finish_index=0
 const FINISHES=[0,3]
+const BRANCH=34
+const FURNISH=[15,31,32,33,35,36,37]
+var branch_wall=null
 const BRICK=[31,32,33]
 var missing_tools=[]
 var world = World.new()
@@ -60,8 +63,8 @@ var selection = 0
 var turn = 0
 var build_center = Vector3.ZERO
 const TOOLS=["Teeth","Torch","Shovel","Hammer","Pickaxe","Hands"]
-const MATERIAL_NAMES=["Timber","Stone","Clay","Metal","Bark","Leaves","Silk","Moss","Acorn shells"]
-const MATERIAL_COLORS=["ae6d43","808899","c96c43","efa835","7a4628","93bd48","eae1db","4e7f2f","c3833c"]
+const MATERIAL_NAMES=["Timber","Stone","Clay","Metal","Bark","Leaves","Silk","Moss","Acorn shells","Cattails"]
+const MATERIAL_COLORS=["ae6d43","808899","c96c43","efa835","7a4628","93bd48","eae1db","4e7f2f","c3833c","804122"]
 const ROOFS=["Roof","Gable roof","Flat roof"]
 const Gear=preload("res://gear.gd")
 var driving=null
@@ -75,7 +78,7 @@ var snap_height=0.0
 var wall_turn=-1
 var anchored=false
 var base_height=0.0
-const TABS=["Trails","Grove","Brick decor","Defenses","Decorations","Karts"]
+const TABS=["Trails","Grove","Brick decor","Defenses","Decorations","Karts","Rooms"]
 const STRUCTURES=[0,1,2,3,8,9,10,11,7,18,19]
 const MATERIALS=[0,3]
 var tab=0
@@ -205,7 +208,7 @@ func start(count):
 		h.door.locked = true
 		a.body = CharacterBody3D.new()
 		add_child(a.body)
-		a.body.position = h.pos + Vector3(0,0.2,5)
+		a.body.position = h.pos + Vector3(0,0.2,6.5)
 		a.body.floor_snap_length = 0.42
 		a.step=AudioStreamPlayer3D.new()
 		a.step.unit_size=6
@@ -305,7 +308,12 @@ func item_model(item):
 		beacon.material_override.emission_enabled=true
 		beacon.material_override.emission=Color("ffad10")
 	else:
-		if item.title=="Timber":
+		if item.title=="Cattails":
+			for i in 3:
+				var p=Vector3((i-1)*.16,1+.12*sin(i*2),0)
+				world.beam(obj,Vector3.ZERO,p,.039,"859a43")
+				world.facet(obj,p,Vector3(.16,.41,.16),"904920")
+		elif item.title=="Timber":
 			for i in 3: world.box(obj,Vector3(0,0.16+i*0.24,0),Vector3(1.1,0.21,0.46),"ae6d43")
 		else:
 			for i in 3: world.facet(obj,Vector3((i-1)*0.24,0.31+0.23*(i%2),0),Vector3.ONE*0.62,MATERIAL_COLORS[MATERIAL_NAMES.find(item.title)])
@@ -340,6 +348,7 @@ func cabin(p,id,starter=true):
 	var h = {"pos":p,"owner":id,"stash":[],"door":null,"alarm":false,"disabled":false,"timer":0.0,"display":null}
 	h.style=next_style%5 if starter else FINISHES[finish_index]
 	h.hollow=starter
+	h.branches=[]
 	h.forming=starter
 	next_style+=1
 	rules.homes.append(h)
@@ -349,7 +358,7 @@ func cabin(p,id,starter=true):
 		for side in 4:
 			var dir=Vector3.BACK.rotated(Vector3.UP,side*PI/2)
 			var kind=["Door","Window","Wall","Window" if h.style==4 else "Wall"][side]
-			part(h,kind,p+dir*3,side)
+			part(h,kind,p+dir*Hollow.R,side)
 		part(h,"Roof",p,0)
 		h.forming=false
 	if id<0: h.stash.append(treasure())
@@ -372,7 +381,7 @@ func part(h,kind,p,rot,style_override=-1,length=6.0):
 	var trim=["6f422e","753624","6f7373","454956","335345"][style]
 	nav_dirty = true
 	if kind in ["Deck","Foundation"]:
-		world.clear_plants(p,3.42)
+		world.clear_plants(p,Hollow.R+.4 if h.get("forming",false) else 3.42)
 	if h.get("forming",false):
 		match kind:
 			"Foundation": Hollow.floor_mesh(world,b)
@@ -380,11 +389,21 @@ func part(h,kind,p,rot,style_override=-1,length=6.0):
 			"Roof":
 				b.loft=true
 				Hollow.upper(world,body,style)
-				Grove.crown(world,body,style)
+				Grove.crown(world,body,style,Hollow.R)
 			_: Hollow.section(world,b)
 		return b
 	match kind:
-		"Brick hearth","Brick planter","Brick lamp": Hollow.decor(world,body,kind)
+		"Branch room":
+			Hollow.branch(world,body,style)
+			world.clear_plants(p+body.basis.z*2.8,2.92)
+		"Chair","Table","Reed lamp": Hollow.furniture(world,body,kind)
+		"Brick hearth","Brick planter","Brick lamp":
+			Hollow.decor(world,body,kind)
+			var collider=CollisionShape3D.new()
+			collider.shape=BoxShape3D.new()
+			collider.shape.size=Vector3(1.13,1.2,.54) if kind=="Brick hearth" else Vector3(.77,.54 if kind=="Brick planter" else .91,.77)
+			collider.position.y=collider.shape.size.y*.5
+			body.add_child(collider)
 		"Ladder","Silk rope": Grove.access(world,body,kind=="Silk rope")
 		"Hollow oak":
 			Grove.crown(world,body,0)
@@ -569,6 +588,11 @@ func destroy(b):
 	var h = b.home
 	if driving==b: exit_buggy(true)
 	pieces.erase(b)
+	if b.kind=="Branch room":
+		h.branches.erase(b.node)
+		if b.anchor and not b.anchor.is_queued_for_deletion():
+			b.anchor.show()
+			b.anchor.collision_layer=1
 	for child in pieces.duplicate():
 		if child.anchor==b.node: destroy(child)
 	nav_dirty = true
@@ -800,7 +824,7 @@ func camera_update():
 		var dims=Vector3.ONE
 		match selection:
 			0,25,8,10,18,19:
-				dims=Vector3(6,0.24,6)
+				dims=Vector3(9,.24,9) if selection==25 else Vector3(6,0.24,6)
 				if selection in [8,18,19]: preview.position.y+=3
 			1,2,3:
 				dims=Vector3(span,3,0.21)
@@ -815,14 +839,21 @@ func camera_update():
 				preview.rotation.x=atan(0.5)
 				stair_guide.position=cursor
 				stair_guide.rotation.y=rot*PI/2
+			34:
+				dims=Vector3(2.27,2.58,.14)
+				preview.position+=Vector3.UP*1.21-preview.basis.z*.44
+			35: dims=Vector3(.75,1.2,.72)
+			36: dims=Vector3(1.64,.96,1.64)
+			37: dims=Vector3(.69,1.73,.69)
+			15: dims=Vector3(1.56,.87,.68)
 			17: dims=Vector3(2,0.13,2)
 			13: dims=Vector3(maxf(span,0.05),1.44,0.2)
 			20: dims=Vector3(1.8,1.6,2.2)
 			21: dims=Vector3(6,5.95,6)
 			23,24: dims=Vector3(0.68,3.2,0.68)
 			22: dims=Vector3(1.98,2.1,3.2)
-		if selection in [13,20,21,22,23,24]: preview.position.y=cursor.y+dims.y/2
-		indicator.rotation.y=rot*PI/2
+		if selection in [13,20,21,22,23,24,15,35,36,37]: preview.position.y=cursor.y+dims.y/2
+		indicator.rotation.y=rot*PI/2+(PI if selection==BRANCH else 0)
 		indicator.position=preview.position+Vector3.UP*(dims.y/2+0.18)
 		preview.mesh.size=dims
 		preview.material_override.albedo_color=Color(0.3,1,0.7,0.58) if can_place() else Color(1,0.3,0.15,0.55)
@@ -847,6 +878,11 @@ func closest_action():
 		if p.distance_to(boat.position)<4.3:
 			prompt="E   Board skiff"
 			action={"boat":boat}
+			return
+	for patch in world.cattails:
+		if p.distance_to(patch.position)<2.35:
+			action={"reeds":patch}
+			prompt="E   Gather cattails for chairs and lamps"
 			return
 	var best = 2.65
 	action = {}
@@ -907,6 +943,12 @@ func interact():
 	closest_action()
 	if driving!=null: exit_buggy(); return
 	if riding!=null: leave_boat(); return
+	if action.has("reeds"):
+		fx.play("dig",action.reeds.position,-6)
+		world.pull_cattails(action.reeds)
+		harvest("Cattails",randi_range(2,4))
+		action.clear()
+		return
 	if action.has("loft"):
 		var dest=action.loft.pos+Hollow.LADDER+(Vector3(0,.18,.33) if action.up else Vector3(0,Hollow.LOFT+.12,-.84))
 		if me.body.test_move(Transform3D(Basis.IDENTITY,dest),Vector3.UP*.05,null,.02,true):
@@ -1036,7 +1078,17 @@ func update_grid():
 		if nav.is_in_boundsv(cell(p)): nav.set_point_solid(cell(p))
 	for b in pieces:
 		if b.pos.y>1.0 or not nav.is_in_boundsv(cell(b.pos)): continue
-		if b.kind in ["Wall","Window","Door"]:
+		if b.kind=="Branch room":
+			for z in range(0,7):
+				for x in range(-2,3):
+					var tile=cell(b.node.to_global(Vector3(x,0,z)))
+					if nav.is_in_boundsv(tile): nav.set_point_solid(tile)
+		if b.kind in ["Wall","Window","Door"] and b.home.get("hollow",false) and absf(flat_dist(b.pos,b.home.pos)-Hollow.R)<.1:
+			for j in range(-8,9):
+				if b.kind=="Door" and abs(j)<2: continue
+				var tile=cell(b.home.pos+b.node.basis.z.rotated(Vector3.UP,j*PI/32)*Hollow.R)
+				if nav.is_in_boundsv(tile): nav.set_point_solid(tile)
+		elif b.kind in ["Wall","Window","Door"]:
 			var steps=floori(b.length/2)
 			for i in range(-steps,steps+1):
 				if b.kind=="Door" and i==0: continue
@@ -1269,7 +1321,7 @@ func input_dir():
 
 func respawn(a):
 	var h=rules.respawn_home(a)
-	a.body.position = h.pos+Vector3(0,0.3,5) if h!=null else Vector3(randf_range(-12,12),0.5,randf_range(-12,12))
+	a.body.position = h.pos+Vector3(0,0.3,6.5) if h!=null else Vector3(randf_range(-12,12),0.5,randf_range(-12,12))
 	if h!=null and world.earth.floor_at(a.body.position)>a.body.position.y+0.1:
 		a.body.position=h.pos+Vector3(0,0.18,1.65)
 	a.body.velocity=Vector3.ZERO
@@ -1375,7 +1427,7 @@ func fortify(a,h):
 		for b in pieces:
 			if b.home==h and b.kind==BUILD[i]: exists=true
 		if exists: continue
-		var offset=[Vector3(1.52,0,1.48),Vector3(-2,0,4.4),Vector3(0,0,2)][i-4]
+		var offset=[Vector3(1.52,0,1.48),Vector3(-2,0,6.1),Vector3(0,0,2)][i-4]
 		part(h,BUILD[i],h.pos+offset,0)
 		stock.count-=COST[i]
 		if stock.count==0: a.bag.erase(stock)
@@ -1589,7 +1641,7 @@ func close_catalog():
 	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 
 func catalog_items():
-	return [[9,26,27],[25,28,29,30],BRICK,[4,5,6,20],[12,14,15,16,24],[22]][tab]
+	return [[9,26,27],[25,28,29,30],BRICK,[4,5,6,20],[12,14,15,16,24],[22],[34,35,36,37]][tab]
 
 func choose_piece(id):
 	if id not in catalog_items(): return
@@ -1627,6 +1679,9 @@ func remove_target():
 	target_piece()
 	var b=removable
 	if b==null: return
+	if b.kind=="Branch room" and rules.players.any(func(a): return Hollow.branch_at(b.home,a.body.position)==b.node):
+		say("Wait until the branch room is empty to remove it")
+		return
 	set_highlight(null)
 	destroy(b)
 	say("Removed "+b.kind)
@@ -1822,16 +1877,26 @@ func snap_build():
 	edge=null
 	span=6.0
 	bridge_valid=false
-	if selection in BRICK:
+	branch_wall=null
+	if selection==BRANCH:
+		pick_branch_wall()
+		return
+	if selection in FURNISH:
 		var p=me.body.position
 		var target=p+Vector3.FORWARD.rotated(Vector3.UP,yaw)*clampf(1.24/maxf(.1,-sin(pitch)),1.1,3.5)
-		cursor=target.snapped(Vector3(.25,1,.25))
+		cursor=target.snapped(Vector3(.125,1,.125))
 		cursor.y=snap_height
 		for h in rules.homes:
-			if h.owner==0 and flat_dist(h.pos,p)<3.4 and absf(p.y-h.pos.y)<1.2:
-				var v=Vector3(target.x-h.pos.x,0,target.z-h.pos.z).limit_length(2.0)
-				cursor=h.pos+v
-				break
+			if h.owner!=0 or not h.get("hollow",false): continue
+			if Hollow.inside(h,p) or Hollow.inside(h,cursor):
+				cursor.y=h.pos.y+(Hollow.LOFT if p.y-h.pos.y>2.8 else 0.0)
+				if flat_dist(cursor,h.pos)<Hollow.R+.4 and not Hollow.branch_at(h,cursor):
+					var v=cursor-h.pos
+					var offset=Vector3(v.x,0,v.z).limit_length(Hollow.R-.39-furniture_radius(selection))
+					cursor=h.pos+offset+Vector3.UP*v.y
+				return
+		if selection not in [15,32]: return
+		cursor.y=world.earth.floor_at(cursor)
 		return
 	if selection==9:
 		if elevated_bridge(): return
@@ -1881,25 +1946,82 @@ func supported():
 			if b.kind=="Stairs" and dist<=6.01: return true
 	return false
 
+func furniture_radius(id):
+	return .84 if id in [15,36] else .65 if id==31 else .5 if id==35 else .43
+
 func interior_at(p):
 	for h in rules.homes:
-		if h.owner!=0 or absf(h.pos.y-p.y)>.23: continue
+		if h.owner!=0: continue
 		var delta=p-h.pos
+		var margin=furniture_radius(selection)
 		if h.get("hollow",false):
-			if flat_dist(p,h.pos)>2.04 or flat_dist(delta,Hollow.LADDER)<.83: continue
-			if delta.z< -1.47 or (delta.z>1.22 and absf(delta.x)<1.17): continue
-		elif maxf(absf(delta.x),absf(delta.z))>2.23: continue
+			var branch=Hollow.branch_at(h,p)
+			if branch:
+				var local=branch.to_local(p)
+				if absf(local.x)<=2.1-margin and local.z>margin+.3 and local.z<5.4-margin and absf(local.y)<.23: return h
+				return null
+			if flat_dist(p,h.pos)>Hollow.R-.32-margin or flat_dist(delta,Hollow.LADDER)<.52+margin: continue
+			if absf(delta.y-Hollow.LOFT)<.23:
+				if delta.z>-.58-margin or flat_dist(delta,Vector3.ZERO)>3.2-margin: continue
+			elif absf(delta.y)>.23: continue
+			if delta.z< -2.8 or (delta.z>2 and absf(delta.x)<1.28): continue
+			for limb in h.branches:
+				var local=limb.to_local(p)
+				if local.z> -1.7 and absf(local.x)<1.25: return null
+		elif absf(delta.y)>.23 or maxf(absf(delta.x),absf(delta.z))>2.23: continue
 		var sides={}
 		var covered=false
 		for b in pieces:
 			if not is_same(b.home,h): continue
 			if b.kind in ROOFS and b.pos.distance_to(h.pos)<.28: covered=true
-			for j in 4:
-				if b.kind in ["Door","Window","Wall"] and b.pos.distance_to(h.pos+Vector3.BACK.rotated(Vector3.UP,j*PI/2)*3)<.21 and b.rotation%2==j%2: sides[j]=true
+			if b.kind in ["Door","Window","Wall"] and b.pos.distance_to(h.pos+b.node.basis.z*(Hollow.R if h.get("hollow",false) else 3.0))<.21: sides[b.rotation%4]=true
 		if covered and sides.size()==4: return h
 	return null
 
+func pick_branch_wall():
+	var p=me.body.position
+	cursor=p
+	var dir=Vector3.FORWARD.rotated(Vector3.UP,yaw)
+	for h in rules.homes:
+		if h.owner!=0 or not h.get("hollow",false) or absf(h.pos.y-p.y)>1.25 or flat_dist(h.pos,p)>Hollow.R: continue
+		var v=p-h.pos
+		v.y=0
+		var along=v.dot(dir)
+		var point=v+dir*(sqrt(maxf(0,along*along+Hollow.R*Hollow.R-v.length_squared()))-along)
+		turn=posmod(roundi(atan2(point.x,point.z)/(PI*.5)),4)
+		cursor=h.pos+Vector3.BACK.rotated(Vector3.UP,turn*PI/2)*Hollow.R
+		for b in pieces:
+			if is_same(b.home,h) and b.kind in ["Wall","Window"] and b.rotation==turn and b.node.visible:
+				branch_wall=b
+				return
+		return
+
+func branch_clear():
+	if branch_wall==null or branch_wall not in pieces or not branch_wall.node.visible: return false
+	var h=branch_wall.home
+	if h.owner!=0 or not Hollow.inside(h,me.body.position): return false
+	var basis=branch_wall.node.basis
+	var center=cursor+basis.z*2.75
+	if maxf(absf(center.x),absf(center.z))>237: return false
+	for other in rules.homes:
+		if is_same(other,h): continue
+		if flat_dist(center,other.pos)<(16 if other.owner>0 else 8.8): return false
+	for b in pieces:
+		if is_same(h,b.home) and b.kind in ["Foundation","Roof","Door","Window","Wall","Display"]: continue
+		var d=branch_wall.node.to_local(b.pos)
+		if absf(d.y)<3.1 and d.z> -1.96 and d.z<6.2 and absf(d.x)<(1.49 if d.z<0 else 3.0): return false
+	for x in [-2,0,2]:
+		for z in [1,3,5]:
+			if world.earth.floor_at(cursor+basis*Vector3(x,0,z))>cursor.y+.12: return false
+	var query=PhysicsShapeQueryParameters3D.new()
+	query.shape=BoxShape3D.new()
+	query.shape.size=Vector3(4.89,3.85,5.47)
+	query.transform=Transform3D(basis,center+basis.z*.29+Vector3.UP*2.1)
+	query.collision_mask=5
+	return get_world_3d().direct_space_state.intersect_shape(query,1).is_empty()
+
 func can_place():
+	if selection==BRANCH: return branch_clear()
 	if flat_dist(cursor,me.body.position)>17 or maxf(absf(cursor.x),absf(cursor.z))>241: return false
 	for h in rules.homes:
 		if h.owner<=0: continue
@@ -1910,10 +2032,22 @@ func can_place():
 		if edge!=null: extents.x=span/2
 		var local=(h.pos-cursor).rotated(Vector3.UP,-rot*PI/2)
 		if (Vector2(local.x,local.z).abs()-extents).max(Vector2.ZERO).length()<(3.25 if selection==9 else KEEP_OUT): return false
-	if selection in BRICK:
-		if interior_at(cursor)==null or flat_dist(me.body.position,cursor)<.72: return false
+	if selection in FURNISH:
+		var home=interior_at(cursor)
+		if home==null:
+			if selection not in [15,32] or not supported() or world.submerged(cursor): return false
+			for site in rules.homes:
+				if flat_dist(site.pos,cursor)<Hollow.R+.95 or Hollow.branch_at(site,cursor): return false
+		var radius=furniture_radius(selection)
+		if flat_dist(me.body.position,cursor)<radius+.38: return false
 		for b in pieces:
-			if b.kind not in ["Foundation","Deck","Wall","Window"]+ROOFS and b.pos.distance_to(cursor)<1.21: return false
+			if b.kind=="Branch room":
+				var q=b.node.to_local(cursor)
+				if home==null and absf(q.x)<2.58+radius and q.z>-.5 and q.z<5.8+radius: return false
+				continue
+			if b.kind in ["Foundation","Deck","Wall","Window"]+ROOFS: continue
+			var clearance=furniture_radius(BUILD.find(b.kind)) if BUILD.find(b.kind) in FURNISH else .8
+			if b.pos.distance_to(cursor)<radius+clearance: return false
 		return true
 	if selection==21:
 		if world.shore_height(cursor)<World.WATER: return false
@@ -1931,10 +2065,20 @@ func can_place():
 	if not supported(): return false
 	if not enough_room(): return false
 	if selection in [0,25]:
+		if selection==25:
+			var volume=PhysicsShapeQueryParameters3D.new()
+			volume.shape=CylinderShape3D.new()
+			volume.shape.radius=Hollow.R+.38
+			volume.shape.height=6.14
+			volume.transform=Transform3D(Basis.IDENTITY,cursor+Vector3.UP*3.23)
+			volume.collision_mask=5
+			volume.exclude=[me.body.get_rid()]
+			if get_world_3d().direct_space_state.intersect_shape(volume,1): return false
+			if absf(flat_dist(cursor,me.body.position)-Hollow.R)<.8: return false
 		for tree in grove.elders:
 			if flat_dist(cursor,tree.position)<9: return false
 		for other in rules.homes:
-			if flat_dist(cursor,other.pos)<7 and absf(cursor.y-other.pos.y)<2.9: return false
+			if flat_dist(cursor,other.pos)<(10 if selection==25 or other.get("hollow",false) else 7) and absf(cursor.y-other.pos.y)<2.9: return false
 		if world.shore_height(cursor)<World.WATER: return false
 		return absf(cursor.y-foundation_height(cursor))<0.25
 	var h=build_anchor(cursor)
@@ -1965,7 +2109,8 @@ func can_place():
 
 func place():
 	if not can_place():
-		if selection in BRICK: say("Choose a clear spot inside your enclosed home")
+		if selection==BRANCH: say("Aim at a clear side or back wall from inside your hollow")
+		elif selection in FURNISH: say("Choose a clear spot for the planter" if selection in [15,32] else "Find clear space inside your hollow")
 		elif selection==9: say("Aim across open water or a dug moat, clear of cabin walls")
 		elif selection==21: say("Find a clear 6 m square outside rival territory")
 		else: say("Check support, clearance and the 12 m rival boundary")
@@ -1973,27 +2118,37 @@ func place():
 	var needed=resource_for(selection)
 	var stack=supply(me,needed)
 	if stack==null or stack.count<COST[selection]: say("Need %d %s"%[COST[selection],needed]); return
-	stack.count-=COST[selection]
-	if stack.count==0: me.bag.erase(stack)
+	spend(stack,COST[selection])
 	owns_new=true
 	if selection in [0,25]:
 		cabin(cursor,0,selection==25)
+	elif selection==BRANCH:
+		var h=branch_wall.home
+		var room=part(h,"Branch room",cursor,branch_wall.rotation,h.style)
+		room.anchor=branch_wall.node
+		branch_wall.node.hide()
+		branch_wall.node.collision_layer=0
+		h.branches.append(room.node)
+		fx.play("hammer",cursor)
+		branch_wall=null
 	else:
-		var h=interior_at(cursor) if selection in BRICK else build_anchor(cursor)
+		var h=interior_at(cursor) if selection in FURNISH else build_anchor(cursor)
 		if selection==10:
 			for existing in pieces.duplicate():
 				if existing.kind in ROOFS and (existing.pos+Vector3.UP*3).distance_to(cursor)<0.2:
 					destroy(existing)
 		if selection==21 and tower_mount!=null: h=tower_mount.home
-		elif h==null or h.owner<0 or selection in [9,10,11] or edge!=null or selection in [12,13,14,15,16,21,22,23,24]:
+		elif h==null or h.owner<0 or selection in [9,10,11] or edge!=null or selection in [12,13,14,16,21,22,23,24]:
 			h={"pos":cursor,"style":0,"owner":0,"display":null,"door":null,"disabled":false,"alarm":false,"timer":0.0,"stash":[]}
 			posts.append(h)
 		var rot=edge_turn if edge!=null else (wall_turn if wall_turn>=0 and selection in [1,2,3] else turn)
 		var style=FINISHES[finish_index] if selection in STRUCTURES else 0
 		var piece=part(h,BUILD[selection],cursor,rot,style,span)
-		if selection in BRICK:
+		if selection in FURNISH:
 			for roof in pieces:
 				if roof.kind in ROOFS and is_same(roof.home,h) and roof.pos.distance_to(h.pos)<.28: piece.anchor=roof.node
+			var limb=Hollow.branch_at(h,cursor)
+			if limb: piece.anchor=limb
 		if edge!=null: piece.anchor=edge.node
 		if selection==21:
 			if tower_mount!=null: piece.anchor=tower_mount.node
@@ -2155,7 +2310,7 @@ func excavate(cell_id,y):
 		for prop in pieces.duplicate():
 			if prop.kind=="Fence":
 				trim_fence(prop,cell_id)
-			elif prop.kind in ["Lantern","Campfire","Planter","Sign","Alarm","Turret","Cannon","Spring trap"] and world.earth.tile(prop.pos)==cell_id and absf(prop.pos.y-world.shore_height(prop.pos))<0.4:
+			elif prop.anchor==null and prop.kind in ["Lantern","Campfire","Planter","Brick planter","Sign","Alarm","Turret","Cannon","Spring trap"] and world.earth.tile(prop.pos)==cell_id and absf(prop.pos.y-world.shore_height(prop.pos))<0.4:
 				var supported_prop=false
 				for base in pieces:
 					if base.kind not in ["Deck","Foundation","Bridge"]: continue
@@ -2289,6 +2444,8 @@ func advance_shots(dt):
 		else: shot.body.position=dest
 
 func resource_for(id):
+	if id in [35,37]: return "Cattails"
+	if id in [34,36]: return "Timber"
 	if id in BRICK: return "Clay"
 	if id>=25: return ["Bark","Timber","Silk","Leaves","Moss","Acorn shells"][id-25]
 	if id in [4,5,20,22,23]: return "Metal"
@@ -2310,8 +2467,10 @@ func make_guide():
 
 func foundation_height(p):
 	var top=-INF
-	for x in range(-3,4):
-		for z in range(-3,4):
+	var reach=5 if selection==25 else 3
+	for x in range(-reach,reach+1):
+		for z in range(-reach,reach+1):
+			if selection==25 and x*x+z*z>25: continue
 			var at_point=Vector3(p.x+x*0.999,p.y,p.z+z*0.999)
 			top=maxf(top,world.earth.floor_at(at_point))
 	return ceilf(top*20)/20.0

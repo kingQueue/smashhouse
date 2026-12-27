@@ -22,6 +22,7 @@ static func stump(w,b):
 	b.barrel=Node3D.new()
 	n.add_child(b.barrel)
 	b.barrel.position=Vector3.UP*b.height
+	b.barrel.rotation.y=PI
 	w.beam(b.barrel,Vector3.BACK*.48,Vector3.BACK*1.02,.295,"754023")
 	w.beam(b.barrel,Vector3.BACK*.94,Vector3.BACK*1.056,.289,"e0a15d")
 	w.beam(b.barrel,Vector3.BACK*1.05,Vector3.BACK*1.065,.191,"291915")

@@ -14,8 +14,8 @@ static func words(s):
 	for key in NAMES: s=s.replace(key,NAMES[key])
 	return s
 
-static func crown(w,node,style):
-	var stem=w.beam(node,Vector3.UP*6.33,Vector3.UP*13,3.2,"65402b")
+static func crown(w,node,style,radius=3.0):
+	var stem=w.beam(node,Vector3.UP*6.33,Vector3.UP*13,radius+.2,"65402b")
 	stem.mesh.radial_segments=24
 	stem.mesh.top_radius=1.6
 	for i in 7:
@@ -29,7 +29,7 @@ static func trunk(w,node,style):
 	var wood=preload("res://hollow.gd")
 	wood.disk(w,node,Vector3.UP*3.14,3.12,6.54,"653b23",true)
 	for j in range(-24,24):
-		wood.bark_strip(w,node,Vector3.ZERO,j,-.17,6.37,style,false)
+		wood.bark_strip(w,node,Vector3.ZERO,j,-.17,6.37,style,false,3.0)
 
 static func access(w,node,rope):
 	if rope:
@@ -99,6 +99,7 @@ func hollow(g,n):
 	n.queue_free()
 	g.owns_new=true
 	g.cabin(p,0)
+	g.me.body.position=p+Vector3(0,.17,2.6)
 	g.owns_new=false
 	for d in g.drops:
 		if d.pos.distance_to(p+Vector3(0,6,4))<.1:

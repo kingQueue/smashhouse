@@ -425,13 +425,7 @@ func skiff(p):
 		box(boat,Vector3(0,0.06,side*1.65),Vector3(1.6,0.5,0.14),"935830")
 
 func landscape():
-	for i in 105:
-		var p=at(64+sin(i*.056)*8+(-4.8 if i%2 else 4.8),88+i)
-		p.y=shore_height(p)
-		for j in 3:
-			var base=p+Vector3.RIGHT*j*.27
-			beam(self,base,base+Vector3.UP*3.2,.068,"809343")
-			facet(self,base+Vector3.UP*3.1,Vector3(.28,1,.28),"724121")
+	scatter_cattails()
 	for i in 7: rock_meshes.append(rock_mesh())
 	stone(Vector3(-13,0.3,21),Vector3(2.5,2.1,2.2))
 	stone(Vector3(-16,0.3,16),Vector3(2.3,2.2,2.4))
@@ -686,6 +680,8 @@ void fragment(){ALBEDO=COLOR.rgb;ROUGHNESS=0.93;}"""
 	return mesh
 
 func clear_plants(p,radius):
+	for patch in cattails.duplicate():
+		if p.distance_to(patch.position)<radius: pull_cattails(patch)
 	for x in range(floori((p.x-radius)/2),floori((p.x+radius)/2)+1):
 		for z in range(floori((p.z-radius)/2),floori((p.z+radius)/2)+1):
 			var cell=Vector2i(x,z)
@@ -696,6 +692,8 @@ func clear_plants(p,radius):
 				plants[cell].erase(plant)
 
 func clear_cut(cell):
+	for patch in cattails.duplicate():
+		if earth.tile(patch.position)==cell: pull_cattails(patch)
 	for plant in plants.get(cell,[]):
 		plant[0].set_instance_transform(plant[1],Transform3D(Basis.IDENTITY,Vector3.DOWN*150))
 	plants.erase(cell)
@@ -723,3 +721,38 @@ func lodge_site(p):
 	for site in preload("res://supplies.gd").LODGES+STARTS:
 		if p.distance_to(site)<11: return true
 	return false
+
+var cattails=[]
+
+func scatter_cattails():
+	var rng=RandomNumberGenerator.new()
+	for i in 1000:
+		var p=Vector3.ZERO
+		if i<350:
+			p.z=rng.randf_range(99,195)
+			p.x=64+sin(p.z*.056)*8+rng.randf_range(5.7,8.2)*(-1 if rng.randf()<.5 else 1)
+		else:
+			var lake=LAKES[i%2]
+			var radius=rng.randf_range(9,13) if rng.randf()<.38 else rng.randf_range(28,34)
+			p=Vector3(lake.x,0,lake.y)+Vector3.RIGHT.rotated(Vector3.UP,rng.randf_range(0,TAU))*radius
+		p.y=shore_height(p)
+		if p.y<WATER-.45 or p.y>WATER+.58: continue
+		if LAKES.any(func(lake): return p.distance_to(Vector3(lake.x-29,WATER,lake.y))<6.8): continue
+		if cattails.any(func(c): return c.position.distance_squared_to(p)<8): continue
+		var patch=Node3D.new()
+		add_child(patch)
+		cattails.append(patch)
+		patch.position=p
+		for j in rng.randi_range(3,7):
+			var base=p+Vector3.RIGHT.rotated(Vector3.UP,rng.randf_range(0,TAU))*rng.randf_range(.03,.66)
+			base.y=shore_height(base)
+			base-=p
+			var tip=base+Vector3(rng.randf_range(-.18,.18),rng.randf_range(1.2,2.36),rng.randf_range(-.18,.18))
+			beam(patch,base,tip,.04,"82983f")
+			facet(patch,tip,Vector3(.17,.58,.17),"814522")
+			beam(patch,tip,tip+Vector3.UP*.39,.022,"ecc78b")
+			facet(patch,base+Vector3.UP*.46,Vector3(.16,1.17,.1),"729339").rotation.z=rng.randf_range(-.62,.62)
+
+func pull_cattails(patch):
+	cattails.erase(patch)
+	patch.queue_free()

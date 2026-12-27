@@ -26,10 +26,10 @@ func run():
 	cam.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	cam.environment.ambient_light_color=Color.WHITE
 	cam.environment.ambient_light_energy=0.47
-	var atlas=Image.create(192*15,144*9,false,Image.FORMAT_RGBA8)
-	for row in 9:
-		game.tab=5 if row==7 else mini(row,4)
-		var ids=game.catalog_items() if row<5 or row==7 else (range(6) if row==5 else range(game.supplies.EXTRA.size()) if row==8 else range(15))
+	var atlas=Image.create(192*16,144*10,false,Image.FORMAT_RGBA8)
+	for row in 10:
+		game.tab=6 if row==9 else 5 if row==7 else mini(row,4)
+		var ids=game.catalog_items() if row<5 or row in [7,9] else (range(6) if row==5 else range(game.supplies.EXTRA.size()) if row==8 else range(16))
 		var style=0
 		for col in ids.size():
 			var obj
@@ -41,7 +41,7 @@ func run():
 						var copy=piece.node.duplicate()
 						obj.add_child(copy)
 						copy.position-=piece.home.pos
-			elif row<5 or row==7:
+			elif row<5 or row in [7,9]:
 				var h={"pos":Vector3.ZERO,"owner":0,"style":style,"has_wing":false,"stash":[],"display":null,"door":null}
 				var b=game.part(h,game.BUILD[ids[col]],Vector3.ZERO,0)
 				obj=b.node
@@ -71,7 +71,7 @@ func run():
 				var box=n.global_transform*n.get_aabb()
 				bounds=bounds.merge(box) if bounds.size!=Vector3.ZERO else box
 			var center=bounds.get_center()
-			cam.position=center+Vector3(6,5,10)
+			cam.position=center+Vector3(6,5,-10 if row==3 and ids[col]==5 else 10)
 			cam.look_at(center)
 			var frame=cam.global_transform.affine_inverse()*bounds
 			cam.size=maxf(frame.size.x,frame.size.y*4.0/3.0)*1.06

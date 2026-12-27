@@ -22,7 +22,13 @@ Press Tab or I to open your pack. Click an item to equip it. Right-click an item
 
 Hold left click with a thorn bow to draw, then release to fire. A full draw takes 0.88 seconds. Switching items cancels the shot. Elder oaks have a 20% chance to hold a random field weapon. Unclaimed homes have a 15% chance of a rare tool or weapon.
 
-A kart sheds parts as it takes damage and collapses on hit three. Park and press R beside it to spend two wood and restore one hit. Use clay in the Brick decor tab for a hearth, planter or lamp inside an enclosed home you own. Clay still fills excavations.
+A kart sheds parts as it takes damage and collapses on hit three. Park and press R beside it to spend two wood and restore one hit. The Brick decor tab offers indoor hearths and lamps. Both wooden and brick planters work indoors and outdoors. Clay still fills excavations.
+
+## Branch rooms and furniture
+
+Stand on the ground floor of a hollow you own. Open B, choose Rooms and select Branch room. Face a side wall or the back wall. A green doorway means the branch has clearance. Click to spend eight wood and open a walk-in room. Clear trees and other obstructions outside first. The front door stays in place. Each eligible wall can hold one room.
+
+Use the same tab to place a table (three wood), woven chair (two cattails) or reed lamp (three cattails). Look down to place closer and use R to rotate. Press E near a patch of brown cattails by a lake or river to gather two to four stalks. Furniture fits in your main room, loft or branches. Removing a branch with F restores its wall and removes its furnishings.
 
 ## Moonlight
 
@@ -61,6 +67,7 @@ godot --headless --fixed-fps 60 --script tests/woodland.gd
 godot --headless --fixed-fps 60 --script tests/match.gd
 godot --headless --fixed-fps 60 --script tests/hollows.gd
 godot --headless --fixed-fps 60 --script tests/afterdark.gd
+godot --headless --fixed-fps 60 --script tests/rooms.gd
 godot --headless --fixed-fps 60 --script tests/full.gd
 ```
 

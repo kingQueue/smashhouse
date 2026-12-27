@@ -25,7 +25,9 @@ func sheltered(g,p):
 	for h in g.rules.homes:
 		var d=p-h.pos
 		if d.y<-.35 or d.y>6.32: continue
-		if Vector2(d.x,d.z).length()<3.17: return true
+		if h.get("hollow",false):
+			if g.Hollow.inside(h,p): return true
+		elif Vector2(d.x,d.z).length()<3.17: return true
 	return false
 
 func spawn(g):

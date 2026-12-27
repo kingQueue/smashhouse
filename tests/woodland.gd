@@ -43,6 +43,9 @@ func run():
 	g.interact()
 	assert(a.body.position.y>0)
 	a.body.position=Vector3.ZERO
+	# Let the newly hollowed tree register at its final transform before clearance checks.
+	await physics_frame
+	await physics_frame
 	g.state="build"
 	g.tab=1
 	for id in g.catalog_items():
