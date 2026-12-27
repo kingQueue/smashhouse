@@ -97,6 +97,7 @@ func run():
 	var tower=g.pieces.back()
 	assert(tower.kind=="Guard tower" and tower.home==h)
 	var cannon=g.part(h,"Cannon",tower.pos+Vector3.RIGHT*3,0)
+	cannon.ammo=1
 	var target=g.rules.players[1]
 	target.body.position=tower.pos+Vector3.BACK*12
 	target.body.velocity=Vector3.ZERO
@@ -139,7 +140,7 @@ func run():
 	g.use_tool()
 	assert(g.swing_time>0)
 	w.light(true)
-	assert(w.daylight.light_energy<0.02 and g.footfalls[0].data.size()>9000)
+	assert(w.moon.visible and w.daylight.light_energy<0.1 and g.footfalls[0].data.size()>9000)
 	assert(target.step.get_parent()==target.body)
 	print("FORTS PASS")
 	quit()

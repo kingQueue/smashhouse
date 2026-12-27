@@ -28,7 +28,8 @@ func run():
 				click(g)
 			assert(rock not in g.world.deposits)
 			break
-	for kind in ["Stone","Metal"]: assert(g.supply(a,kind).count in range(6,10))
+	assert(g.supply(a,"Stone").count in range(12,19) and g.supply(a,"Metal")==null)
+	g.harvest("Clay",1)
 	p.position=Vector3(1,0,3)
 	g.drop(p.position,g.treasure(3))
 	g.collect_nearby(a)
@@ -38,6 +39,11 @@ func run():
 	g.collect_nearby(a)
 	assert(a.bag.size()==2)
 	g.elapsed+=2
+	g.collect_nearby(a)
+	assert(a.bag.size()==2)
+	p.position.x+=3
+	g.collect_nearby(a)
+	p.position.x-=3
 	g.collect_nearby(a)
 	assert(a.bag.size()==3)
 	g.select_slot(2)
@@ -138,6 +144,7 @@ func run():
 	await physics_frame
 	await physics_frame
 	g.fire(turret,a)
+	assert(g.shots[0].kind_id=="acorn")
 	assert(g.shots[0].v.x>0 and is_equal_approx(g.shots[0].v.length(),24))
 	p.position.x-=4
 	await physics_frame

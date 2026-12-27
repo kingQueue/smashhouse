@@ -6,6 +6,7 @@ static func create(w,b):
 		b.lamps=[]
 		b.speed=0.0
 		b.wheels=[]
+		b.plates=[]
 		n.floor_snap_length=0.55
 		n.collision_mask|=4
 		var cage=CollisionShape3D.new()
@@ -53,7 +54,8 @@ static func create(w,b):
 			b.lamps.append([lamp,lens])
 			w.box(n,Vector3(x*0.7,0.93,1.45),Vector3(0.29,0.13,0.06),"ff342a")
 		for z in [-0.53,0.53]: w.beam(n,Vector3(-0.74,2.04,z),Vector3(0.74,2.04,z),0.06,"5e3922")
-		w.box(n,Vector3(0,0.53,-1.53),Vector3(1.85,0.14,0.17),"b27339")
+		b.plates.append(w.box(n,Vector3(0,0.53,-1.53),Vector3(1.85,0.16,0.17),"b27339"))
+		b.plates.append(w.box(n,Vector3(0,2.13,0),Vector3(1.76,.14,1.36),"819637"))
 		return
 	var tower=b.kind=="Guard tower"
 	b.height=6.38 if tower else 1.17
@@ -90,9 +92,7 @@ static func create(w,b):
 			w.beam(b.barrel,Vector3.BACK*0.51,Vector3.RIGHT*sign_x*0.79,0.065,"4f2922")
 			w.beam(b.barrel,Vector3.RIGHT*sign_x*0.79,Vector3.FORWARD*0.44,0.018,"f7e190")
 	else:
-		w.beam(b.barrel,Vector3.FORWARD*0.58,Vector3.BACK*1.32,0.39,"714324")
-		for z in [-0.48,0.13,1.2]: w.beam(b.barrel,Vector3.BACK*z,Vector3.BACK*(z+0.13),0.41,"e4a542")
-		w.beam(b.barrel,Vector3.BACK*1.33,Vector3.BACK*1.35,0.27,"151824")
+		preload("res://forest_gear.gd").launcher(w,b)
 
 static func drive(g,dt,input):
 	var b=g.driving
@@ -110,6 +110,7 @@ static func drive(g,dt,input):
 		var contact=car.get_slide_collision(i)
 		if absf(b.speed)>4 and (absf(contact.get_normal().y)<0.7 or contact.get_collider().collision_layer&4):
 			g.crash(contact.get_collider(),v,contact.get_collider_shape_index())
+			if g.driving==null: return
 	if car.is_on_wall(): b.speed*=0.5
 	car.position.x=clampf(car.position.x,-244,244)
 	car.position.z=clampf(car.position.z,-244,244)

@@ -27,6 +27,7 @@ func run():
 			g.chop(a)
 			assert(g.world.trees[tree][2]==i+1)
 	assert(g.supply(a).count in range(18,28))
+	assert(g.supply(a,"Leaves")==null and g.supply(a,"Bark")==null)
 	g.harvest("Timber",12)
 	g.select_slot(1)
 	g.use_tool()
@@ -47,13 +48,13 @@ func run():
 	assert(boat.position.x>51 and boat.position.x<55)
 	g.leave_boat()
 	assert(g.riding==null and a.body.position.x>53)
-	g.harvest("Clay",10)
+	g.harvest("Stone",10)
 	g.finish_index=1
 	g.cursor=Vector3(64,0,0)
 	g.selection=0
 	assert(g.can_place())
 	g.place()
-	assert(g.near_home(g.cursor,2).owner==0 and g.near_home(g.cursor,2).style==1)
+	assert(g.near_home(g.cursor,2).owner==0 and g.near_home(g.cursor,2).style==3)
 	g.finish_index=0
 	g.selection=9
 	g.turn=1

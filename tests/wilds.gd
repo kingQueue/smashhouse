@@ -93,10 +93,14 @@ func run():
 		var target=g.part(h,kind,Vector3(9,0,0),0)
 		await physics_frame
 		await physics_frame
+		gun.ammo=1
 		g.fire(gun,a)
 		for i in 23: g.advance_shots(1.0/60)
 		print("Cannon vs ",kind," destroyed ",target not in g.pieces)
-		assert(target not in g.pieces)
+		if kind=="Dune buggy":
+			assert(target.hp==2)
+			g.destroy(target)
+		else: assert(target not in g.pieces)
 	var car=g.part(h,"Dune buggy",Vector3.ZERO,0)
 	a.body.add_collision_exception_with(car.node)
 	await ram(g,car,w.trees[0][0])

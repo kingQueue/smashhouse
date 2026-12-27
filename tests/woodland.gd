@@ -44,7 +44,7 @@ func run():
 	assert(a.body.position.y>0)
 	a.body.position=Vector3.ZERO
 	g.state="build"
-	g.tab=6
+	g.tab=1
 	for id in g.catalog_items():
 		g.selection=id
 		var name=g.resource_for(id)
@@ -69,6 +69,16 @@ func run():
 		g.select_slot(6)
 		a.cool=0
 		g.use_tool()
+		if title=="Thorn bow":
+			assert(g.drawing and g.shots.is_empty())
+			g.ForestGear.animate(g,.5)
+			assert(g.bow_model.get_node("Arrow").position.z>.5)
+			g.ForestGear.animate(g,.5)
+			var release=InputEventMouseButton.new()
+			release.button_index=1
+			release.pressed=false
+			g._input(release)
+			assert(not g.drawing and is_equal_approx(g.shots[0].v.length(),45))
 		assert(g.shots.size()==1)
 		for i in 100: g.advance_shots(1.0/60)
 		assert(g.shots.is_empty())

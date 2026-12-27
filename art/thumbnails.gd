@@ -26,14 +26,22 @@ func run():
 	cam.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	cam.environment.ambient_light_color=Color.WHITE
 	cam.environment.ambient_light_energy=0.47
-	var atlas=Image.create(192*15,144*10,false,Image.FORMAT_RGBA8)
-	for row in 10:
-		game.tab=6 if row==9 else 5 if row==7 else mini(row,4)
-		var ids=game.catalog_items() if row<5 or row in [7,9] else (range(6) if row==5 else range(game.supplies.EXTRA.size()) if row==8 else range(15))
-		var style=game.MATERIALS[row] if row<3 else 0
+	var atlas=Image.create(192*15,144*9,false,Image.FORMAT_RGBA8)
+	for row in 9:
+		game.tab=5 if row==7 else mini(row,4)
+		var ids=game.catalog_items() if row<5 or row==7 else (range(6) if row==5 else range(game.supplies.EXTRA.size()) if row==8 else range(15))
+		var style=0
 		for col in ids.size():
 			var obj
-			if row<5 or row in [7,9]:
+			if row==1 and col==0:
+				obj=Node3D.new()
+				stage.add_child(obj)
+				for piece in game.pieces:
+					if is_same(piece.home,game.rules.homes[0]):
+						var copy=piece.node.duplicate()
+						obj.add_child(copy)
+						copy.position-=piece.home.pos
+			elif row<5 or row==7:
 				var h={"pos":Vector3.ZERO,"owner":0,"style":style,"has_wing":false,"stash":[],"display":null,"door":null}
 				var b=game.part(h,game.BUILD[ids[col]],Vector3.ZERO,0)
 				obj=b.node
@@ -47,6 +55,9 @@ func run():
 				obj.rotation=Vector3(0.78,-0.7,0)
 				obj.scale=Vector3.ONE
 				obj.visible=true
+				if col==0:
+					obj.rotation=Vector3(0,.48,0)
+					game.ForestGear.bite_icon(game.world,obj)
 				if col==5:
 					game.world.box(obj,Vector3.ZERO,Vector3(.38,.36,.32),"bb774d")
 					for j in 4: game.world.box(obj,Vector3((j-1.5)*.115,.14,.08),Vector3(.104,.21,.29),"f5b277")

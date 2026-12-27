@@ -1,13 +1,16 @@
 extends Node3D
 
+var fx=preload("res://forest_audio.gd").new()
+var stalker=preload("res://night_stalker.gd").new()
+
 const World = preload("res://world.gd")
 const Rules = preload("res://rules.gd")
 const Hud = preload("res://hud.gd")
 const COLORS = ["ed753a","39a8ae","ae5596","e3b43c"]
 const ITEMS = ["Honeycomb","Moonstone","Antique watch","Golden duck","Wild berry","Sun seed"]
 const VALUES = [250,450,160,700,340,520]
-const BUILD = ["Foundation","Wall","Window","Door","Alarm","Turret","Spring trap","Display","Roof","Bridge","Deck","Stairs","Lantern","Fence","Campfire","Planter","Sign","Trapdoor","Gable roof","Flat roof","Cannon","Guard tower","Dune buggy","Floodlight","Light post","Hollow oak","Ladder","Silk rope","Leaf awning","Moss cushion","Shell chime"]
-const COST = [4,2,2,3,2,4,2,2,3,2,3,2,2,2,3,1,1,3,3,2,6,8,8,3,2,6,3,2,3,2,2]
+const BUILD = ["Foundation","Wall","Window","Door","Alarm","Turret","Spring trap","Display","Roof","Bridge","Deck","Stairs","Lantern","Fence","Campfire","Planter","Sign","Trapdoor","Gable roof","Flat roof","Cannon","Guard tower","Dune buggy","Floodlight","Light post","Hollow oak","Ladder","Silk rope","Leaf awning","Moss cushion","Shell chime","Brick hearth","Brick planter","Brick lamp"]
+const COST = [4,2,2,3,2,4,2,2,3,2,3,2,2,2,3,1,1,3,3,2,6,8,8,3,2,6,3,2,3,2,2,4,2,3]
 const SPRINT=10.4
 const JUMP=8.5
 const GRAVITY=16.2
@@ -15,12 +18,22 @@ const KEEP_OUT=12.0
 var held
 var draw_amount=0.0
 var swing_time=0.0
+const ForestGear=preload("res://forest_gear.gd")
+var bow_model
+var aim_blend=0.0
+var drawing=false
+var charge=0.0
+var release_force=0.0
+var recoil=0.0
+var chewing=false
 var riding
 var level=0
 var posts=[]
 var next_style=0
 var finish_index=0
-const FINISHES=[0,1,3,4]
+const FINISHES=[0,3]
+const BRICK=[31,32,33]
+var missing_tools=[]
 var world = World.new()
 var warning_clip = AudioStreamWAV.load_from_file("res://art/alarm.wav")
 var rules = Rules.new()
@@ -46,7 +59,7 @@ var preview
 var selection = 0
 var turn = 0
 var build_center = Vector3.ZERO
-const TOOLS=["Axe","Torch","Shovel","Hammer","Pickaxe","Hands"]
+const TOOLS=["Teeth","Torch","Shovel","Hammer","Pickaxe","Hands"]
 const MATERIAL_NAMES=["Timber","Stone","Clay","Metal","Bark","Leaves","Silk","Moss","Acorn shells"]
 const MATERIAL_COLORS=["ae6d43","808899","c96c43","efa835","7a4628","93bd48","eae1db","4e7f2f","c3833c"]
 const ROOFS=["Roof","Gable roof","Flat roof"]
@@ -62,9 +75,9 @@ var snap_height=0.0
 var wall_turn=-1
 var anchored=false
 var base_height=0.0
-const TABS=["Twigs","Pebbles","Clay","Traps","Decorations","Karts","Grove"]
+const TABS=["Trails","Grove","Brick decor","Defenses","Decorations","Karts"]
 const STRUCTURES=[0,1,2,3,8,9,10,11,7,18,19]
-const MATERIALS=[0,3,1]
+const MATERIALS=[0,3]
 var tab=0
 var slot=0
 var selected_name=""
@@ -86,6 +99,7 @@ var cave = Vector3(-38,0,5)
 var bots = 3
 var start_points = World.STARTS
 
+const Hollow=preload("res://hollow.gd")
 const Grove=preload("res://grove.gd")
 var grove=Grove.new()
 const Critters=preload("res://critters.gd")
@@ -232,6 +246,8 @@ func start(count):
 	supplies.populate(self)
 	grove.populate(self)
 	supplies.start_audio(self)
+	fx.setup(self)
+	stalker.setup(self)
 	state = "play"
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	say("Left-click uses gear. E interacts. Right-click drops cargo. B builds.",6)
@@ -297,9 +313,17 @@ func item_model(item):
 
 func pickup(a,d):
 	if not d in drops or not rules.may_take(a,d.protected_owner): return
-	if d.owner==a.id and elapsed<d.until: return
+	if d.owner==a.id and (elapsed<d.until or d.get("left_here",false)): return
+	if d.item.title in TOOLS:
+		if a!=me or d.item.title not in missing_tools: return
+		missing_tools.erase(d.item.title)
+		drops.erase(d)
+		d.node.queue_free()
+		say("Recovered "+d.item.title)
+		return
+	if rules.duplicate_tool(a,d.item): return
 	if a!=me and d.item.title in supplies.EXTRA and d.item.value==0: return
-	if (d.item.title in MATERIAL_NAMES or d.item.title=="Shells") and supply(a,d.item.title)!=null: supply(a,d.item.title).count += d.item.count
+	if (d.item.title in MATERIAL_NAMES or d.item.title in ["Shells","Pinecone"]) and supply(a,d.item.title)!=null: supply(a,d.item.title).count += d.item.count
 	elif not rules.take(a,[d.item]):
 		if a==me: say("Pack full")
 		return
@@ -315,20 +339,19 @@ func near_home(p,r):
 func cabin(p,id,starter=true):
 	var h = {"pos":p,"owner":id,"stash":[],"door":null,"alarm":false,"disabled":false,"timer":0.0,"display":null}
 	h.style=next_style%5 if starter else FINISHES[finish_index]
-	h.has_wing=starter and h.style in [2,3]
+	h.hollow=starter
+	h.forming=starter
 	next_style+=1
 	rules.homes.append(h)
 	part(h,"Foundation",p,0)
 	part(h,"Display",p,0)
 	if starter:
-		h.hollow=true
 		for side in 4:
-			var dir = Vector3.BACK.rotated(Vector3.UP,side*PI/2)
-			var design=["Door","Window","Wall","Wall"]
-			if h.style in [2,3]: design[2]="Passage"
-			if h.style==4: design[3]="Window"
-			Grove.bark(world,part(h,design[side],p+dir*3,side).node)
-		Grove.crown(world,part(h,"Roof",p,0).node,h.style)
+			var dir=Vector3.BACK.rotated(Vector3.UP,side*PI/2)
+			var kind=["Door","Window","Wall","Window" if h.style==4 else "Wall"][side]
+			part(h,kind,p+dir*3,side)
+		part(h,"Roof",p,0)
+		h.forming=false
 	if id<0: h.stash.append(treasure())
 	refresh(h)
 	return h
@@ -350,12 +373,22 @@ func part(h,kind,p,rot,style_override=-1,length=6.0):
 	nav_dirty = true
 	if kind in ["Deck","Foundation"]:
 		world.clear_plants(p,3.42)
-		if kind=="Foundation" and h.has_wing: world.clear_plants(p+Vector3.FORWARD*6,3.42)
+	if h.get("forming",false):
+		match kind:
+			"Foundation": Hollow.floor_mesh(world,b)
+			"Display": Hollow.chest(world,b)
+			"Roof":
+				b.loft=true
+				Hollow.upper(world,body,style)
+				Grove.crown(world,body,style)
+			_: Hollow.section(world,b)
+		return b
 	match kind:
+		"Brick hearth","Brick planter","Brick lamp": Hollow.decor(world,body,kind)
 		"Ladder","Silk rope": Grove.access(world,body,kind=="Silk rope")
 		"Hollow oak":
 			Grove.crown(world,body,0)
-			Grove.bark(world,body)
+			Grove.trunk(world,body,0)
 		"Leaf awning":
 			for side in [-1,1]: world.beam(body,Vector3(side,0,0),Vector3(side,2.55,0),.09,"634123")
 			world.facet(body,Vector3.UP*2.55,Vector3(3,.45,2.8),"7eae43")
@@ -409,7 +442,6 @@ func part(h,kind,p,rot,style_override=-1,length=6.0):
 		"Foundation":
 			h.flag=world.flag(body,COLORS[maxi(h.owner,0)])
 			h.flag.visible=h.owner>=0
-			if h.has_wing: world.extension(body,style)
 			b.feet=[]
 			for x in [-2.7,2.7]:
 				for z in [-2.7,2.7]:
@@ -503,8 +535,9 @@ func part(h,kind,p,rot,style_override=-1,length=6.0):
 			world.box(body,Vector3(0,0.87,0),Vector3(1.68,0.11,0.96),"ffbf33")
 			b.panel = world.box(body,Vector3(0,1.09,0),Vector3(0.8,0.32,0.56),"ffbf33")
 		"Spring trap": world.box(body,Vector3(0,0.08,0),Vector3(1.4,0.15,1.4),"d99129",true)
-		"Alarm","Turret":
-			if kind=="Alarm" and warning_clip!=null and DisplayServer.get_name()!="headless":
+		"Turret": ForestGear.stump(world,b)
+		"Alarm":
+			if warning_clip!=null and DisplayServer.get_name()!="headless":
 				b.speaker=AudioStreamPlayer3D.new()
 				b.speaker.stream=warning_clip
 				b.speaker.unit_size=6
@@ -513,7 +546,6 @@ func part(h,kind,p,rot,style_override=-1,length=6.0):
 				body.add_child(b.speaker)
 			world.box(body,Vector3(0,0.72,0),Vector3(0.28,1.45,0.28),"324557",true)
 			world.box(body,Vector3(0,1.53,0),Vector3(0.58,0.5,0.6),"df4933")
-			if kind=="Turret": b.barrel=world.box(body,Vector3(0,1.5,0.54),Vector3(0.24,0.25,0.8),"263342")
 	return b
 
 func refresh(h):
@@ -575,22 +607,54 @@ func destroy(b):
 func key(k):
 	return Input.is_physical_key_pressed(k)
 
+func cancel_use():
+	chewing=false
+	if drawing and fx.draw_voice: fx.draw_voice.stop()
+	drawing=false
+	charge=0.0
+	recoil=0.0
+	if bow_model:
+		bow_model.visible=false
+		ForestGear.relax(me.model)
+
+func release_bow():
+	if not drawing: return
+	fx.draw_voice.stop()
+	drawing=false
+	if state!="play" or selected_name!="Thorn bow" or me.down>0 or driving!=null or riding!=null or slot_name(slot)!="Thorn bow":
+		cancel_use()
+		return
+	release_force=charge
+	recoil=1.0
+	supplies.use(self,me.bag[slot-TOOLS.size()],charge)
+	charge=0
+
+func _notification(what):
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and (drawing or chewing): cancel_use()
+
 func _input(e):
+	if e is InputEventMouseButton and e.button_index==1 and not e.pressed:
+		chewing=false
+		release_bow()
+		return
 	if state in ["play","build"] and e is InputEventMouseMotion:
 		yaw -= e.relative.x*0.003
 		pitch = clampf(pitch-e.relative.y*0.003,-1.53,1.53)
 	if e is InputEventMouseButton and e.pressed:
+		if state=="pack": hud.pack_click(e.position,e.button_index,e.shift_pressed); return
 		if state=="catalog" and e.button_index==1:
 			hud.catalog_click(e.position)
 		elif state in ["play","build"] and me.down<=0:
 			if driving!=null: return
 			if e.button_index in [4,5]:
-				select_slot(slot+(1 if e.button_index==5 else -1))
+				scroll_slot(1 if e.button_index==5 else -1)
 			elif state=="build":
 				if e.button_index==1: place()
 				if e.button_index==2: open_catalog()
-			elif e.button_index==2: drop_selected()
-			elif e.button_index==1 and riding==null: use_tool()
+			elif e.button_index==2: drop_selected(e.shift_pressed)
+			elif e.button_index==1 and riding==null:
+				chewing=slot==0
+				use_tool()
 		elif state=="menu" and e.button_index==1:
 			if Rect2(76,573,409,65).has_point(e.position): start(bots)
 			elif Rect2(76,192,409,364).has_point(e.position): dress(int((e.position.y-192)/52),-1 if e.position.x<267 else 1)
@@ -604,6 +668,15 @@ func _input(e):
 	if state=="end":
 		if k==KEY_ENTER: get_tree().reload_current_scene()
 		return
+	if state=="pack":
+		if k in [KEY_TAB,KEY_I,KEY_ESCAPE]: close_catalog()
+		return
+	if k in [KEY_TAB,KEY_I] and state=="play" and driving==null and riding==null and me.down<=0:
+		cancel_use()
+		open_catalog()
+		state="pack"
+		return
+	if k in [KEY_ESCAPE,KEY_B,KEY_E,KEY_CTRL]: cancel_use()
 	if k==KEY_ESCAPE:
 		if state=="pause": state="play"
 		elif state=="play": state="pause"
@@ -652,7 +725,11 @@ func _input(e):
 		return
 	match k:
 		KEY_R:
-			if selected_name=="Shotgun": supplies.reload_gun(self,me.bag[slot-TOOLS.size()])
+			closest_action()
+			var b=action.get("b")
+			if b and b.kind=="Dune buggy" and b.hp<3: repair(b)
+			elif b and b.kind=="Cannon": reload_launcher(b)
+			elif selected_name=="Shotgun": supplies.reload_gun(self,me.bag[slot-TOOLS.size()])
 		KEY_E: interact()
 		KEY_Q:
 			closest_action()
@@ -660,10 +737,24 @@ func _input(e):
 				action.a.down=0
 				action.a.hp=3
 
+func bow_path():
+	var dir=Vector3.FORWARD.rotated(Vector3.RIGHT,pitch).rotated(Vector3.UP,yaw)
+	var center=me.body.position+Vector3.UP*1.4
+	var ray=PhysicsRayQueryParameters3D.create(center,center+dir*35,7,[me.body.get_rid()])
+	var space=get_world_3d().direct_space_state
+	var target=space.intersect_ray(ray).get("position",ray.to)
+	ray.to=center+Vector3.RIGHT.rotated(Vector3.UP,yaw)*.55-Vector3.UP*.08
+	var start=center if space.intersect_ray(ray) else ray.to
+	return [start,(target-start).normalized()]
+
 func aim_pixel():
 	if driving!=null or riding!=null: return Vector2(640,360)
 	var dir=Vector3.FORWARD.rotated(Vector3.RIGHT,pitch).rotated(Vector3.UP,yaw)
 	var origin=me.body.position+Vector3.UP*1.4
+	if selected_name=="Thorn bow":
+		var shot=bow_path()
+		origin=shot[0]
+		dir=shot[1]
 	var ray=PhysicsRayQueryParameters3D.create(origin,origin+dir*35,7,[me.body.get_rid()])
 	var hit=get_world_3d().direct_space_state.intersect_ray(ray)
 	var point=cursor if state=="build" else hit.get("position",origin+dir*35)
@@ -674,12 +765,13 @@ func camera_update():
 	var listener=cam.get_meta("ears")
 	listener.position=p+Vector3.UP*1.45
 	listener.rotation.y=yaw
-	var shoulder=0.0 if driving!=null or riding!=null else .99
+	var shoulder=0.0 if driving!=null or riding!=null else .99+.17*aim_blend
 	var focus = p + Vector3.UP*(1.04 if sneak else 1.56) + Vector3.RIGHT.rotated(Vector3.UP,yaw)*shoulder
-	var dest = focus + Vector3(0,0,7.7 if driving!=null else 4.7).rotated(Vector3.RIGHT,pitch).rotated(Vector3.UP,yaw)
+	var dest = focus + Vector3(0,0,7.7 if driving!=null else 4.7-1.87*aim_blend).rotated(Vector3.RIGHT,pitch).rotated(Vector3.UP,yaw)
 	var query = PhysicsRayQueryParameters3D.create(focus,dest,5,[me.body.get_rid(),driving.node.get_rid()] if driving!=null else [me.body.get_rid()])
 	var hit = get_world_3d().direct_space_state.intersect_ray(query)
 	cam.position = dest if hit.is_empty() else hit.position.move_toward(focus,.4)
+	world.moon_at(cam.position)
 	if cam.position.distance_to(focus)>0.01: cam.look_at(focus)
 	if crash_time>0:
 		cam.translate_object_local(Vector3(sin(crash_time*94),cos(crash_time*78),0)*crash_time*0.48)
@@ -740,7 +832,7 @@ func closest_action():
 	var p = me.body.position
 	if driving!=null:
 		action.clear()
-		prompt="WASD Drive   Space Brake   H Lights   E Exit"
+		prompt="Kart %d/3   Space Brake   H Lights   E Exit"%driving.hp
 		return
 	if riding!=null:
 		action.clear()
@@ -770,6 +862,14 @@ func closest_action():
 			action={"access":b}
 			prompt="E   Climb down" if p.y>b.pos.y+3 else "E   Climb up"
 			return
+		if b.get("loft",false):
+			var local=b.node.to_local(p)
+			var up=local.y>2.7
+			var target=Hollow.LADDER+Vector3(0,Hollow.LOFT,-.84) if up else Hollow.LADDER
+			if local.distance_to(target)<1.18:
+				prompt="E   Descend to the chest" if up else "E   Climb to the loft"
+				action={"loft":b,"up":up}
+				return
 		if b.kind=="Guard tower":
 			var local=b.node.to_local(p)
 			if absf(local.x)<1.4 and absf(local.z-2.85)<1.9 and absf(local.y-1.5)<2.1:
@@ -788,7 +888,12 @@ func closest_action():
 				prompt = "E   Close door" if b.open else ("E   Open" if own or not b.locked else "E   Pick lock   /   Hammer to break")
 			"Alarm": prompt = "E   Reset alarm" if own else "E   Disable alarm"
 			"Guard tower": prompt="E   Climb down" if p.y>b.pos.y+2 else "E   Climb tower"
-			"Dune buggy": prompt="E   Drive dune buggy"
+			"Dune buggy":
+				prompt="E   Drive kart   %d/3"%b.hp
+				if b.hp<3: prompt+="     R   Repair • 2 Wood"
+			"Cannon":
+				if not own: continue
+				prompt="E   Load pinecones     %d / 3"%b.ammo
 			"Trapdoor": prompt="E   Close hatch" if b.open else "E   Open hatch"
 			"Window":
 				if b.open: prompt="Space   Jump through"
@@ -802,6 +907,14 @@ func interact():
 	closest_action()
 	if driving!=null: exit_buggy(); return
 	if riding!=null: leave_boat(); return
+	if action.has("loft"):
+		var dest=action.loft.pos+Hollow.LADDER+(Vector3(0,.18,.33) if action.up else Vector3(0,Hollow.LOFT+.12,-.84))
+		if me.body.test_move(Transform3D(Basis.IDENTITY,dest),Vector3.UP*.05,null,.02,true):
+			say("Ladder exit blocked")
+			return
+		me.body.position=dest
+		me.body.velocity=Vector3.ZERO
+		return
 	if action.has("access"): grove.climb(self,action.access); return
 	if action.has("oak"): grove.hollow(self,action.oak); return
 	if action.has("boat"): riding=action.boat
@@ -810,10 +923,12 @@ func interact():
 		var b = action.b
 		var h = b.home
 		match b.kind:
+			"Cannon": reload_launcher(b)
 			"Door":
 				if b.open or not b.locked or h.owner==0: door(b,not b.open)
 				else:
 					state="pick"
+					fx.play("lock",b.pos)
 					lock=b
 					angle=0
 					target_angle=randf_range(-2.7,2.7)
@@ -890,7 +1005,9 @@ func hit_structure():
 		if hit.collider!=b.node: continue
 		me.cool=0.38
 		impact=1
-		if b.kind=="Window" and not b.open:
+		if b.kind=="Dune buggy":
+			damage_kart(b)
+		elif b.kind=="Window" and not b.open:
 			door(b,true)
 			say("Glass broken   /   Jump through")
 		else:
@@ -926,9 +1043,6 @@ func update_grid():
 				var tile=cell(b.pos+b.node.basis.x*i)
 				if nav.is_in_boundsv(tile): nav.set_point_solid(tile)
 		if b.kind in ["Display","Alarm","Turret"]: nav.set_point_solid(cell(b.pos))
-	for h in rules.homes:
-		if h.has_wing:
-			nav.fill_solid_region(Rect2i(cell(h.pos)+Vector2i(-3,-9),Vector2i(7,7)),true)
 	for oak in grove.elders: nav.fill_solid_region(Rect2i(cell(oak.position)-Vector2i(3,3),Vector2i(7,7)),true)
 	nav_dirty=false
 
@@ -970,13 +1084,6 @@ func decide(a):
 		if value>best:
 			best=value
 			goal={"d":d,"pos":d.pos}
-	if best<300 and supply(a,"Metal")==null and a.bag.size()<Rules.LIMIT:
-		for rock in world.deposits:
-			if not rock.ore: continue
-			var distance=p.distance_to(rock.pos)
-			if distance<22 and 300-distance>best:
-				best=300-distance
-				goal={"ore":true,"pos":rock.pos}
 	if goal.is_empty():
 		if a.goal.has("roam") and p.distance_to(a.goal.pos)>2 and not a.path.is_empty(): return
 		goal={"roam":true,"pos":Vector3(randi_range(-130,130),0,randi_range(-130,130))}
@@ -1012,12 +1119,7 @@ func bot_move(a):
 			a.brain=0.86
 			return a.escape
 		a.escape=Vector3.ZERO
-		if supply(a)==null: chop(a)
-		if supply(a,"Metal")==null and a.bag.size()<Rules.LIMIT and a.cool<=0:
-			for rock in world.deposits:
-				if rock.ore and p.distance_to(rock.pos)<4.4:
-					hit_rock(a,rock)
-					break
+		if supply(a)==null or supply(a,"Metal")==null: chop(a)
 		decide(a)
 		a.brain=randf_range(0.65,1.1)
 	if a.cool<=0:
@@ -1078,6 +1180,8 @@ func movement(a,dt):
 	var dir = Vector3.ZERO
 	var speed = 5.0
 	a.shield=maxf(0,a.shield-dt)
+	if a==me:
+		ForestGear.relax(a.model)
 	if a==me and driving!=null:
 		Gear.drive(self,dt,input_dir())
 		return
@@ -1088,7 +1192,7 @@ func movement(a,dt):
 		if a==me:
 			if state in ["play","build"]:
 				dir = input_dir().rotated(Vector3.UP,yaw)
-				speed = 2.3 if sneak else (SPRINT if key(KEY_SHIFT) else 5.0)
+				speed = 2.3 if sneak or drawing or recoil>0 or chewing else (SPRINT if key(KEY_SHIFT) else 5.0)
 		else:
 			dir=bot_move(a)
 			speed=SPRINT if a.path.size()>9 else 5.0
@@ -1132,7 +1236,8 @@ func movement(a,dt):
 	var run=1.0 if speed>=SPRINT and dir.length()>0.1 and body.is_on_floor() else 0.0
 	if a==me:
 		sprint_blend=move_toward(sprint_blend,run,dt*4.5)
-		cam.fov=75+6*sprint_blend
+		aim_blend=move_toward(aim_blend,1 if drawing else 0,dt*5.6)
+		cam.fov=75+6*sprint_blend-17*aim_blend
 		run=sprint_blend
 	Critters.pose(a.model,elapsed,run)
 	if a==me: a.model.get_node("Tail").rotation.y*=-1
@@ -1146,6 +1251,16 @@ func movement(a,dt):
 		carried.visible=slot!=1 and run<.5
 		held.visible=held.visible and run<.5
 		if swing_time<=0: a.model.get_node("armR").rotation.x=lerpf(a.model.get_node("armR").rotation.x,stride,run)
+		if selected_name=="Thorn bow": ForestGear.animate(self,dt)
+	a.bite=maxf(0,a.get("bite",0)-dt)
+	var bite=sin(PI*a.bite/.42)
+	var head=a.model.get_node("Spine/Head")
+	head.position=Vector3(-.14*aim_blend if a==me else 0.0,.74-.17*bite,-.07-.32*bite)
+	head.rotation.x-=.49*bite
+	head.get_node("Jaw").position.y=-.26-.105*bite*absf(sin(15*a.bite))
+	if a.bite>0:
+		a.model.get_node("armL").rotation.x=bite*1.34
+		a.model.get_node("armR").rotation.x=bite*1.34
 	a.model.scale.y=0.66 if a==me and sneak else 1.0
 	a.model.rotation.z=1.45 if a.down>0 else 0.0
 
@@ -1180,6 +1295,7 @@ func defenses(dt):
 			if b.kind=="Alarm" and v.length()<5:
 				h.alarm=true
 				if a==me: say("ALARM   /   Press E at the red sensor to disable",0.6)
+			if b.kind=="Cannon" and b.ammo<=0: continue
 			if b.kind in ["Cannon","Guard tower"] and v.length()<23 and elapsed>=b.get("reload",0):
 				var trace=PhysicsRayQueryParameters3D.create(b.pos+Vector3.UP*b.height,a.body.position+Vector3.UP,1,[b.node.get_rid()])
 				var seen=get_world_3d().direct_space_state.intersect_ray(trace).get("collider")
@@ -1199,11 +1315,15 @@ func _physics_process(dt):
 		Critters.pose(mascot,menu_time,0)
 		mascot.rotation.y=PI+.22+.25*sin(menu_time)
 		mascot.get_node("Spine").position.y=.76+.016*sin(3*menu_time)
-	if state in ["menu","pause","end","catalog"]: return
+	if state in ["menu","pause","end","catalog","pack"]: return
+	if state!="play" and (drawing or chewing): cancel_use()
+	if chewing and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): chewing=false
 	if rules.left<=dt:
 		rules.left=0
 		state="end"
 		for track in supplies.music: track.stop()
+		stalker.music.stop()
+		if stalker.body: stalker.body.hide()
 		stop_alarms()
 		Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 		preview.visible=false
@@ -1217,10 +1337,12 @@ func _physics_process(dt):
 	for a in rules.players:
 		if a.down>0 and a.down<=dt: respawn(a)
 	rules.tick(dt)
+	if chewing and slot==0 and me.cool<=0 and me.down<=0: chop(me)
 	if before>450 and rules.left<=450:
 		world.light(true)
 		supplies.dusk(self)
 		say("Night raids open    /    H for headlights" if driving!=null else "Night raids open    /    2 then left-click for light")
+	stalker.tick(self,dt)
 	if before>60 and rules.left<=60: say("Final minute! All properties revealed.",5)
 	if event_index<4 and elapsed>=150*(event_index+1):
 		event(events[event_index])
@@ -1253,7 +1375,7 @@ func fortify(a,h):
 		for b in pieces:
 			if b.home==h and b.kind==BUILD[i]: exists=true
 		if exists: continue
-		var offset=[Vector3(2,0,2),Vector3(-2,0,3.7),Vector3(0,0,2)][i-4]
+		var offset=[Vector3(1.52,0,1.48),Vector3(-2,0,4.4),Vector3(0,0,2)][i-4]
 		part(h,BUILD[i],h.pos+offset,0)
 		stock.count-=COST[i]
 		if stock.count==0: a.bag.erase(stock)
@@ -1292,6 +1414,9 @@ func distribute():
 		if clear: drop(p,treasure())
 
 func equip(a):
+	bow_model=ForestGear.bow(world)
+	a.model.add_child(bow_model)
+	bow_model.visible=false
 	var hand=a.model.get_node("armR")
 	held=Node3D.new()
 	hand.add_child(held)
@@ -1315,11 +1440,19 @@ func equip(a):
 	select_slot(0)
 
 func slot_name(index):
-	if index<TOOLS.size(): return TOOLS[index]
+	if index>=0 and index<TOOLS.size(): return TOOLS[index]
 	var i=index-TOOLS.size()
 	return me.bag[i].title if i<me.bag.size() else ""
 
+func scroll_slot(step):
+	var index=posmod(slot+step,TOOLS.size()+me.bag.size())
+	while slot_name(index) in missing_tools:
+		index=posmod(index+step,TOOLS.size()+me.bag.size())
+	select_slot(index)
+
 func select_slot(index):
+	if slot_name(posmod(index,TOOLS.size()+me.bag.size())) in missing_tools: return
+	cancel_use()
 	slot=posmod(index,TOOLS.size()+me.bag.size())
 	selected_name=slot_name(slot)
 	if slot!=1: lamp.visible=false
@@ -1335,14 +1468,11 @@ func select_slot(index):
 		carried.add_child(prop)
 		prop.scale=Vector3.ONE*0.48
 		prop.position=Vector3(0,-0.29,-0.13)
-	elif slot!=1 and slot!=5:
+	elif slot not in [0,1,5]:
 		world.facet(carried,Vector3(.075,0,.036),Vector3(.14,.065,.32),"91ac3d").rotation.y=-.55
 		world.box(carried,Vector3(0,0,-0.17),Vector3(0.067,0.075,0.82),"935831")
 		world.box(carried,Vector3(0,0,0.13),Vector3(0.08,0.09,0.24),"443034")
-		if slot==0:
-			world.box(carried,Vector3(0,0,-0.49),Vector3(0.13,0.28,0.16),"65737a")
-			world.box(carried,Vector3(0,-0.18,-0.49),Vector3(0.08,0.15,0.26),"d6e2de")
-		elif slot==4:
+		if slot==4:
 			for side in [-1,1]:
 				world.beam(carried,Vector3(0,0,-0.52),Vector3(0,side*0.30,-0.46),0.079,"839eaa")
 				world.beam(carried,Vector3(0,side*0.30,-0.46),Vector3(0,side*0.46,-0.31),0.044,"c2dfe7")
@@ -1352,20 +1482,63 @@ func select_slot(index):
 			world.box(carried,Vector3(0,0,-0.47),Vector3(0.23,0.44,0.23),"46535e")
 			for s in [-1,1]: world.box(carried,Vector3(0,0.21*s,-0.47),Vector3(0.25,0.052,0.25),"a1b6b7")
 
-func drop_selected():
-	if slot<TOOLS.size(): return
-	drop(me.body.position,me.bag.pop_at(slot-TOOLS.size()),me.id)
-	select_slot(mini(slot,TOOLS.size()+me.bag.size()-1))
+func discard(index,one=false):
+	if index<TOOLS.size():
+		if index not in [1,2,3,4] or TOOLS[index] in missing_tools: return
+		var old=slot
+		select_slot(index)
+		var model=(held if index==1 else carried).duplicate()
+		world.add_child(model)
+		model.visible=true
+		model.scale=Vector3.ONE*1.18
+		model.position=me.body.position+Vector3.UP*.61
+		model.rotation.x=.86
+		var item={"title":TOOLS[index],"value":0,"count":1}
+		drops.append({"pos":me.body.position,"item":item,"owner":me.id,"node":model,"protected_owner":-1,"until":elapsed+1.75})
+		missing_tools.append(item.title)
+		select_slot(5 if old==index else old)
+	else:
+		var i=index-TOOLS.size()
+		if i>=me.bag.size(): return
+		var item=me.bag[i]
+		if one and item.get("count",1)>1:
+			item.count-=1
+			item=item.duplicate()
+			item.count=1
+		else:
+			me.bag.remove_at(i)
+			if slot>index: slot-=1
+		drop(me.body.position,item,me.id)
+		select_slot(mini(slot,TOOLS.size()+me.bag.size()-1))
+	drops.back().left_here=true
+	say("Dropped "+drops.back().item.title)
+
+func drop_selected(one=false):
+	discard(slot,one)
 
 func use_tool():
 	if me.down>0: return
+	if selected_name=="Thorn bow":
+		if me.cool<=0 and not drawing:
+			drawing=true
+			fx.play("draw",me.body.position+Vector3.UP)
+			charge=0
+			recoil=0
+		return
 	if slot in [0,2,3,4,5]:
 		swing_time=0.42
+		if slot==0 and me.cool<=0: me.bite=.42
 		if me.cool>0: return
-		if slot!=5 and hit_structure(): return
+		if slot!=0: fx.play(["chew","click","dig","hammer","mine","punch"][slot],me.body.position+Vector3.UP)
+		if slot!=5 and hit_structure():
+			if slot==0: fx.play("chew",me.body.position+Vector3.UP)
+			if slot==0: chewing=false
+			return
 	match slot:
 		0: chop(me)
-		1: lamp.visible=not lamp.visible
+		1:
+			fx.play("click",me.body.position+Vector3.UP)
+			lamp.visible=not lamp.visible
 		2: dig()
 		3: pass
 		4: mine()
@@ -1384,13 +1557,13 @@ func hands(dt):
 	held.scale=Vector3.ONE*maxf(draw_amount,0.01)
 	var arm=me.model.get_node("armR")
 	arm.position.x=0.1
-	if lamp.visible or swing_time>0 or selected_name in ["Shotgun","Rocket launcher"]: me.model.rotation.y=lerp_angle(me.model.rotation.y,yaw,0.32)
+	if lamp.visible or (swing_time>0 and slot!=0) or selected_name in ["Shotgun","Rocket launcher"]: me.model.rotation.y=lerp_angle(me.model.rotation.y,yaw,0.32)
 	swing_time=maxf(0,swing_time-dt)
-	var target=1.22 if slot>=TOOLS.size() else (0.0 if slot==5 else 0.64)
+	var target=1.22 if slot>=TOOLS.size() else (0.0 if slot in [0,5] else 0.64)
 	carried.rotation.z=-0.32 if slot<TOOLS.size() else 0.0
 	carried.rotation.x=pitch-target if selected_name in ["Shotgun","Rocket launcher"] else 0.0
 	target=lerpf(target,1.54+pitch,draw_amount)
-	arm.rotation.x=target+sin(swing_time/0.42*PI)*(1.1+pitch*0.79)
+	if slot!=0: arm.rotation.x=target+sin(swing_time/0.42*PI)*(1.1+pitch*0.79)
 	held.rotation.x=pitch-arm.rotation.x
 	lamp.global_position=held.to_global(Vector3.FORWARD*0.48)
 	lamp.rotation=Vector3(pitch,yaw,0)
@@ -1416,15 +1589,12 @@ func close_catalog():
 	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 
 func catalog_items():
-	if tab==3: return [4,5,6,20,21]
-	if tab==4: return [12,13,14,15,16,17,23,24]
-	if tab==5: return [22]
-	if tab==6: return [25,26,27,28,29,30]
-	return STRUCTURES
+	return [[9,26,27],[25,28,29,30],BRICK,[4,5,6,20],[12,14,15,16,24],[22]][tab]
 
 func choose_piece(id):
+	if id not in catalog_items(): return
 	selection=id
-	if tab<3: finish_index=FINISHES.find(MATERIALS[tab])
+	finish_index=0
 	state="build"
 	turn=0
 	base_height=roundf(me.body.position.y/3.0)*3
@@ -1463,7 +1633,7 @@ func remove_target():
 
 func chop(a):
 	if a.cool>0 or a.down>0: return
-	var best=3.2
+	var best=1.67
 	var index=-1
 	for i in world.trees.size():
 		var tree=world.trees[i]
@@ -1472,14 +1642,27 @@ func chop(a):
 			index=i
 			best=d
 	if index<0:
-		if a==me: say("Stand within 3 m of a tree")
+		if a==me:
+			chewing=false
+			say("Move closer to a tree to chew")
 		return
 	if supply(a)==null and a.bag.size()>=20:
-		if a==me: say("Free a backpack slot first")
+		if a==me: chewing=false; say("Free a backpack slot first")
 		return
 	var tree=world.trees[index]
 	a.cool=0.43
+	fx.play("chew",a.body.position+Vector3.UP)
+	a.bite=.42
 	if a==me:
+		impact=.74
+		for j in 5:
+			var chip=world.facet(world,tree[0]+Vector3.UP*1.28,Vector3(.093,.061,.138),"e3ab67")
+			var tween=create_tween()
+			var target=tree[0]+Vector3(.83*cos(j*2.4),.45+.15*j,.83*sin(j*2.4))
+			tween.tween_property(chip,"position",target,.19)
+			tween.tween_property(chip,"scale",Vector3.ONE*.005,.12)
+			tween.tween_callback(chip.queue_free)
+		if tree[2]+1>=world.tree_hits(tree): chewing=false
 		swing_time=0.42
 		var v=tree[0]-a.body.position
 		a.model.rotation.y=atan2(-v.x,-v.z)
@@ -1490,13 +1673,19 @@ func damage_tree(index,damage,a=null):
 	var hits=world.tree_hits(tree)
 	if tree[2]>=hits: return
 	tree[2]=mini(hits,tree[2]+damage)
+	if a==null or a==me:
+		drop(tree[0],{"title":"Metal","count":1,"value":0})
+		if randf()<.22: drop(tree[0]+Vector3.RIGHT*.21,supplies.item("Pinecone"))
+	else:
+		var resin=supply(a,"Metal")
+		if resin: resin.count+=1
+		elif a.bag.size()<Rules.LIMIT: a.bag.append({"title":"Metal","count":1,"value":0})
 	if tree[2]<hits:
-		if a==me: say("Tree   /   %d of %d chops"%[tree[2],hits])
+		if a==me: say("Tree   /   %d of %d bites"%[tree[2],hits])
 		return
 	supplies.remember_tree(world,index,elapsed)
 	world.fell(index)
 	yield_material(a,tree[0],"Timber",hits)
-	if a==me: harvest("Bark",hits); harvest("Leaves",hits)
 
 func yield_material(a,p,resource,hits):
 	var count=randi_range(3*hits-3,3*hits)
@@ -1633,6 +1822,17 @@ func snap_build():
 	edge=null
 	span=6.0
 	bridge_valid=false
+	if selection in BRICK:
+		var p=me.body.position
+		var target=p+Vector3.FORWARD.rotated(Vector3.UP,yaw)*clampf(1.24/maxf(.1,-sin(pitch)),1.1,3.5)
+		cursor=target.snapped(Vector3(.25,1,.25))
+		cursor.y=snap_height
+		for h in rules.homes:
+			if h.owner==0 and flat_dist(h.pos,p)<3.4 and absf(p.y-h.pos.y)<1.2:
+				var v=Vector3(target.x-h.pos.x,0,target.z-h.pos.z).limit_length(2.0)
+				cursor=h.pos+v
+				break
+		return
 	if selection==9:
 		if elevated_bridge(): return
 		cursor.y=0
@@ -1681,6 +1881,24 @@ func supported():
 			if b.kind=="Stairs" and dist<=6.01: return true
 	return false
 
+func interior_at(p):
+	for h in rules.homes:
+		if h.owner!=0 or absf(h.pos.y-p.y)>.23: continue
+		var delta=p-h.pos
+		if h.get("hollow",false):
+			if flat_dist(p,h.pos)>2.04 or flat_dist(delta,Hollow.LADDER)<.83: continue
+			if delta.z< -1.47 or (delta.z>1.22 and absf(delta.x)<1.17): continue
+		elif maxf(absf(delta.x),absf(delta.z))>2.23: continue
+		var sides={}
+		var covered=false
+		for b in pieces:
+			if not is_same(b.home,h): continue
+			if b.kind in ROOFS and b.pos.distance_to(h.pos)<.28: covered=true
+			for j in 4:
+				if b.kind in ["Door","Window","Wall"] and b.pos.distance_to(h.pos+Vector3.BACK.rotated(Vector3.UP,j*PI/2)*3)<.21 and b.rotation%2==j%2: sides[j]=true
+		if covered and sides.size()==4: return h
+	return null
+
 func can_place():
 	if flat_dist(cursor,me.body.position)>17 or maxf(absf(cursor.x),absf(cursor.z))>241: return false
 	for h in rules.homes:
@@ -1692,6 +1910,11 @@ func can_place():
 		if edge!=null: extents.x=span/2
 		var local=(h.pos-cursor).rotated(Vector3.UP,-rot*PI/2)
 		if (Vector2(local.x,local.z).abs()-extents).max(Vector2.ZERO).length()<(3.25 if selection==9 else KEEP_OUT): return false
+	if selection in BRICK:
+		if interior_at(cursor)==null or flat_dist(me.body.position,cursor)<.72: return false
+		for b in pieces:
+			if b.kind not in ["Foundation","Deck","Wall","Window"]+ROOFS and b.pos.distance_to(cursor)<1.21: return false
+		return true
 	if selection==21:
 		if world.shore_height(cursor)<World.WATER: return false
 		for other in pieces:
@@ -1742,7 +1965,8 @@ func can_place():
 
 func place():
 	if not can_place():
-		if selection==9: say("Aim across open water or a dug moat, clear of cabin walls")
+		if selection in BRICK: say("Choose a clear spot inside your enclosed home")
+		elif selection==9: say("Aim across open water or a dug moat, clear of cabin walls")
 		elif selection==21: say("Find a clear 6 m square outside rival territory")
 		else: say("Check support, clearance and the 12 m rival boundary")
 		return
@@ -1755,7 +1979,7 @@ func place():
 	if selection in [0,25]:
 		cabin(cursor,0,selection==25)
 	else:
-		var h=build_anchor(cursor)
+		var h=interior_at(cursor) if selection in BRICK else build_anchor(cursor)
 		if selection==10:
 			for existing in pieces.duplicate():
 				if existing.kind in ROOFS and (existing.pos+Vector3.UP*3).distance_to(cursor)<0.2:
@@ -1767,6 +1991,9 @@ func place():
 		var rot=edge_turn if edge!=null else (wall_turn if wall_turn>=0 and selection in [1,2,3] else turn)
 		var style=FINISHES[finish_index] if selection in STRUCTURES else 0
 		var piece=part(h,BUILD[selection],cursor,rot,style,span)
+		if selection in BRICK:
+			for roof in pieces:
+				if roof.kind in ROOFS and is_same(roof.home,h) and roof.pos.distance_to(h.pos)<.28: piece.anchor=roof.node
 		if edge!=null: piece.anchor=edge.node
 		if selection==21:
 			if tower_mount!=null: piece.anchor=tower_mount.node
@@ -1791,14 +2018,18 @@ func place():
 							break
 		refresh(h)
 	owns_new=false
-	if selection!=21: say("Built "+BUILD[selection])
+	if selection==20: say("Pinecone launcher empty • E to load nearby")
+	elif selection!=21: say("Built "+BUILD[selection])
 
 func collect_nearby(a):
 	if a.down>0 or (a==me and (riding!=null or driving!=null)): return
 	var p=a.body.position
 	for d in drops.duplicate():
-		if p.distance_squared_to(d.pos)>2.8 or not rules.may_take(a,d.protected_owner): continue
-		if a.bag.size()>=Rules.LIMIT and (d.item.value>0 or supply(a,d.item.title)==null): continue
+		if p.distance_squared_to(d.pos)>2.8:
+			if d.owner==a.id: d.left_here=false
+			continue
+		if not rules.may_take(a,d.protected_owner): continue
+		if d.item.title not in TOOLS and a.bag.size()>=Rules.LIMIT and (d.item.value>0 or supply(a,d.item.title)==null): continue
 		var ray=PhysicsRayQueryParameters3D.create(p+Vector3.UP,d.pos+Vector3.UP*0.65,1,[a.body.get_rid()])
 		if get_world_3d().direct_space_state.intersect_ray(ray).is_empty(): pickup(a,d)
 
@@ -1822,18 +2053,19 @@ func mine():
 		if delta.length()<limit and forward.dot(delta.normalized())>0.35:
 			target=rock
 			limit=delta.length()
-	if target==null: say("Face a boulder or blue ore vein"); return
+	if target==null: say("Face a boulder"); return
 	swing_time=0.42
 	hit_rock(me,target)
 
 func hit_rock(a,target,damage=1):
+	if a and a!=me: fx.play("mine",target.pos)
 	if a!=null: a.cool=0.42
 	target.hp-=damage
 	if target.hp>0:
 		target.model.scale*=0.93
-		if a==me: say("%s   /   %d more strikes"%["Pine resin" if target.ore else "Stone",target.hp])
+		if a==me: say("%s   /   %d more strikes"%["Stone",target.hp])
 		return
-	yield_material(a,target.pos,"Metal" if target.ore else "Stone",world.rock_hits(target.size))
+	yield_material(a,target.pos,"Stone",world.rock_hits(target.size))
 	supplies.remember_rock(target,elapsed)
 	world.deposits.erase(target)
 	world.boulders.erase(target.pos)
@@ -1863,6 +2095,7 @@ func dig():
 func backfill():
 	var clay=supply(me,"Clay")
 	if clay==null or me.cool>0: return
+	fx.play("dig",me.body.position)
 	var p=me.body.position
 	var origin=p+Vector3.UP*1.4
 	var aim=Vector3.FORWARD.rotated(Vector3.RIGHT,pitch).rotated(Vector3.UP,yaw)
@@ -1948,8 +2181,57 @@ func excavate(cell_id,y):
 			destroy(b)
 	return true
 
+func spend(stack,count):
+	stack.count-=count
+	if stack.count==0:
+		var index=me.bag.find(stack)+TOOLS.size()
+		me.bag.erase(stack)
+		select_slot(5 if index==slot else slot-1 if index<slot else slot)
+
+func reload_launcher(b):
+	if b.home.owner!=0: return
+	var stack=supply(me,"Pinecone")
+	if b.ammo==3: say("Already loaded"); return
+	if not stack: say("Chew trees to collect pinecones"); return
+	var amount=mini(3-b.ammo,stack.count)
+	spend(stack,amount)
+	b.ammo+=amount
+	fx.play("reload",b.pos)
+	for j in 3: b.magazine[j].visible=j<b.ammo
+	say("Loaded %d / 3 pinecones"%b.ammo)
+
+func repair(b):
+	if b.hp>=3 or b not in pieces: return
+	var wood_stack=supply(me)
+	if not wood_stack or wood_stack.count<2: say("Need 2 Wood per repair"); return
+	spend(wood_stack,2)
+	fx.play("repair",b.pos)
+	b.hp+=1
+	b.plates[3-b.hp].visible=true
+	say("Kart repaired   %d / 3"%b.hp)
+
+func damage_kart(b):
+	if b not in pieces: return
+	fx.play("break",b.pos)
+	b.hp-=1
+	if b==driving:
+		impact=1
+		for device in Input.get_connected_joypads(): Input.start_joy_vibration(device,.6,.95,.26)
+	if b.hp>0:
+		ForestGear.shed(self,b.plates[2-b.hp])
+		if driving==b: say("Kart hit!   %d / 3     Park and press R to repair"%b.hp)
+	else:
+		for wheel in b.wheels: ForestGear.shed(self,wheel)
+		if driving==b: say("Kart wrecked!")
+		destroy(b)
+
 func fire(b,target):
+	if b.kind=="Cannon":
+		if b.ammo<=0: return
+		b.ammo-=1
+		b.magazine[b.ammo].visible=false
 	var from=b.pos+Vector3.UP*b.get("height",1.5)
+	fx.play("launch" if b.kind=="Cannon" else "seed" if b.kind=="Turret" else "arrow",from)
 	var offset=target.body.position+Vector3.UP-from
 	var lead=target.body.velocity
 	lead.y=0
@@ -1958,8 +2240,11 @@ func fire(b,target):
 	for i in 3: estimate=clampf((offset+lead*estimate).length()/speed,0,1.35)
 	var dir=(offset+lead*estimate).normalized()
 	if dir.length()<0.1: dir=Vector3.FORWARD
-	if b.kind=="Turret": b.barrel.position=Vector3.UP*1.5+dir*0.52
 	b.barrel.quaternion=Quaternion(Vector3.BACK,b.node.basis.inverse()*dir)
+	if b.kind=="Turret":
+		var nut=ForestGear.acorn(world,from,dir)
+		shots.append({"body":nut,"kind_id":"acorn","v":dir*speed,"life":3.4,"source":b.node.get_rid(),"owner":b.home.owner})
+		return
 	if b.kind=="Guard tower":
 		var arrow=Node3D.new()
 		world.add_child(arrow)
@@ -1970,19 +2255,8 @@ func fire(b,target):
 		world.box(arrow,Vector3.FORWARD*1.14,Vector3(0.09,0.27,0.32),"ed5940")
 		shots.append({"body":arrow,"v":dir*speed,"life":3.4,"source":b.node.get_rid(),"owner":b.home.owner})
 		return
-	var ball=world.ball(world,from,Vector3.ONE*(0.74 if b.kind=="Cannon" else 0.46),"ff5726")
-	if b.kind=="Cannon":
-		world.facet(ball,-dir*.34,Vector3.ONE*1.07,"9c5323")
-		world.beam(ball,-dir*.63,-dir*.96,.138,"56331c")
-	ball.material_override.emission_enabled=true
-	ball.material_override.emission=Color(1,0.085,0.015)*1.8
-	var core=world.ball(ball,Vector3.ZERO,Vector3.ONE*0.76,"fff4ac")
-	core.material_override.emission_enabled=true
-	core.material_override.emission=Color(1,0.92,0.3)
-	var trail=world.beam(ball,Vector3.ZERO,-dir*1.9,0.21,"ff9a27")
-	trail.material_override.emission_enabled=true
-	trail.material_override.emission=Color(1,0.28,0.02)
-	shots.append({"body":ball,"heavy":b.kind=="Cannon","v":dir*speed,"life":3.4,"source":b.node.get_rid(),"owner":b.home.owner})
+	var cone=ForestGear.cone(world,from,dir)
+	shots.append({"body":cone,"heavy":true,"v":dir*speed,"life":3.4,"source":b.node.get_rid(),"owner":b.home.owner})
 
 func advance_shots(dt):
 	for shot in shots.duplicate():
@@ -1995,25 +2269,31 @@ func advance_shots(dt):
 		if shot.has("kind") and (hit or shot.life<=0): supplies.strike(self,shot,hit)
 		elif hit and shot.get("rocket",false): supplies.explode(self,hit)
 		elif hit:
-			if shot.get("heavy",false):
-				for part_hit in pieces:
-					if part_hit.node==hit.collider and part_hit.kind in ["Dune buggy","Wall","Window","Door","Passage"]:
-						destroy(part_hit)
-						break
-				if driving!=null and hit.collider==me.body: destroy(driving)
-			for a in rules.players:
-				if hit.collider==a.body and a.id!=shot.owner:
-					hurt(a,shot.v)
-					if shot.get("heavy",false): a.push*=2.1
+			fx.play("blast" if shot.get("heavy",false) else "punch",hit.position,-5)
+			var vehicle=driving if hit.collider==me.body else null
+			for part_hit in pieces:
+				if part_hit.node!=hit.collider: continue
+				if part_hit.kind=="Dune buggy": vehicle=part_hit
+				elif shot.get("heavy",false) and part_hit.kind in ["Wall","Window","Door","Passage"]: destroy(part_hit)
+				break
+			if vehicle:
+				damage_kart(vehicle)
+			else:
+				for a in rules.players:
+					if hit.collider==a.body and a.id!=shot.owner:
+						hurt(a,shot.v)
+						if shot.get("heavy",false): a.push*=2.1
 		if hit or shot.life<=0:
 			shot.body.queue_free()
 			shots.erase(shot)
 		else: shot.body.position=dest
 
 func resource_for(id):
+	if id in BRICK: return "Clay"
 	if id>=25: return ["Bark","Timber","Silk","Leaves","Moss","Acorn shells"][id-25]
 	if id in [4,5,20,22,23]: return "Metal"
-	if id in STRUCTURES: return ["Timber","Clay","Timber","Stone","Timber"][FINISHES[finish_index]]
+	if id==14: return "Stone"
+	if id in STRUCTURES: return ["Timber","Stone"][finish_index]
 	return "Timber"
 
 func make_guide():
@@ -2239,9 +2519,15 @@ func trim_fence(piece,cell_id):
 
 func crash(collider,v,shape_index=-1):
 	if crash_time>0: return
-	crash_time=0.32
+	crash_time=0.4
 	impact=1.0
-	for device in Input.get_connected_joypads(): Input.start_joy_vibration(device,.6,.95,.26)
+	if driving:
+		var car=driving
+		for b in pieces:
+			if b.kind=="Dune buggy" and b.node==collider:
+				damage_kart(b)
+				break
+		damage_kart(car)
 	var damage=2 if v.length()>12 else 1
 	if collider==world.trunk_body and shape_index>=0:
 		damage_tree(shape_index,damage)

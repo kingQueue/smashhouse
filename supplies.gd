@@ -17,10 +17,10 @@ func item(title):
 	return result
 
 func rare(roll):
-	if roll<0.015: return "Rocket launcher"
-	if roll<0.135: return "Shotgun"
-	if roll<0.255: return "Sword"
-	if roll<0.375: return "Lockpick set"
+	if roll<0.005: return "Rocket launcher"
+	if roll<0.045: return "Shotgun"
+	if roll<0.095: return "Sword"
+	if roll<0.15: return "Lockpick set"
 	return ""
 
 func populate(g):
@@ -28,7 +28,7 @@ func populate(g):
 	for h in g.rules.homes:
 		if h.owner!=-1: continue
 		var found=rare(randf())
-		g.drop(h.pos+Vector3(-1.75,.1,1.55),item(found) if found!="" else g.treasure())
+		g.drop(h.pos+Vector3(1.44,.1,1.35),item(found) if found!="" else g.treasure())
 		if randf()<.16: g.part(h,"Dune buggy",h.pos+Vector3(4.8,0,1),0)
 	for center in w.LAKES:
 		var angle=randf()*TAU
@@ -45,8 +45,7 @@ func populate(g):
 			if spot.y>=0:
 				g.drop(spot,item("Shells"))
 				break
-	reserves={"Timber":w.trees.size(),"Stone":0,"Metal":0}
-	for rock in w.deposits: reserves["Metal" if rock.ore else "Stone"]+=1
+	reserves={"Timber":w.trees.size(),"Stone":w.deposits.size()}
 
 func remember_tree(w,index,time):
 	var slot=w.tree_slots[index]
@@ -66,8 +65,7 @@ func available(g,p):
 
 func replenish(g):
 	var w=g.world
-	var left={"Stone":0,"Metal":0}
-	for rock in w.deposits: left["Metal" if rock.ore else "Stone"]+=1
+	var left=w.deposits.size()
 	var wood_left=0
 	for tree in w.trees:
 		if tree[2]<w.tree_hits(tree): wood_left+=1
@@ -88,8 +86,7 @@ func replenish(g):
 		budget-=1
 	for entry in rocks.duplicate():
 		if budget==0: break
-		var key="Metal" if entry[2] else "Stone"
-		if g.elapsed-entry[3]<120 and left[key]>reserves[key]*0.35: continue
+		if g.elapsed-entry[3]<120 and left>reserves.Stone*0.35: continue
 		if not available(g,entry[0]): continue
 		w.stone(entry[0],entry[1],true,int(entry[2]))
 		rocks.erase(entry)
@@ -105,12 +102,15 @@ func tick(g,dt):
 func model(w,title):
 	var n=Node3D.new()
 	match title:
-		"Slingshot","Web sling","Thorn bow":
-			var bow=title=="Thorn bow"
+		"Thorn bow":
+			var bow=preload("res://forest_gear.gd").bow(w)
+			n.add_child(bow)
+			bow.position.y=.86
+		"Slingshot","Web sling":
 			var center=Vector3.UP*.59
 			w.beam(n,center,Vector3.UP*.14,.082,"965020")
 			for side in [-1,1]:
-				var end=center+Vector3(0,.78*side,.31) if bow else center+Vector3(.375*side,.42,0)
+				var end=center+Vector3(.375*side,.42,0)
 				w.beam(n,center,end,.065,"965020")
 				w.beam(n,end,center+Vector3.BACK*.56,.027,"fef0d1")
 				w.facet(n,end,Vector3.ONE*.17,"80a135")
@@ -182,15 +182,17 @@ func reload_gun(g,gun):
 	var n=mini(2-gun.loaded,ammo.count)
 	ammo.count-=n
 	gun.loaded+=n
+	g.fx.play("reload",g.me.body.position)
 	if ammo.count<=0:
 		g.me.bag.erase(ammo)
 		g.select_slot(g.TOOLS.size()+g.me.bag.find(gun))
 	g.say("Shotgun   /   %d of 2 loaded"%gun.loaded)
 
-func use(g,tool):
+func use(g,tool,power=1.0):
 	var a=g.me
 	if a.cool>0: return
 	var start=a.body.position+Vector3.UP*1.4
+	if tool.title in g.fx.WEAPONS and (tool.title!="Shotgun" or tool.loaded>0): g.fx.play(g.fx.WEAPONS[tool.title],start)
 	var aim=Vector3.FORWARD.rotated(Vector3.RIGHT,g.pitch).rotated(Vector3.UP,g.yaw)
 	var query=PhysicsRayQueryParameters3D.create(start,start+aim*30,1,[a.body.get_rid()])
 	var space=g.get_world_3d().direct_space_state
@@ -199,6 +201,10 @@ func use(g,tool):
 		"Slingshot","Web sling","Thorn bow","Pinecone","Stink pod":
 			var pod=tool.title in ["Pinecone","Stink pod"]
 			var arrow=tool.title=="Thorn bow"
+			if arrow:
+				var path=g.bow_path()
+				start=path[0]
+				aim=path[1]
 			var n=Node3D.new()
 			g.world.add_child(n)
 			n.position=start
@@ -211,10 +217,12 @@ func use(g,tool):
 				if tool.title=="Web sling": tint="f4eeee"
 				if tool.title=="Stink pod": tint="b3db3f"
 				g.world.facet(n,Vector3.ZERO,Vector3.ONE*(.42 if pod else .23),tint)
-			g.shots.append({"kind":tool.title,"body":n,"v":aim*(17 if pod else 45 if arrow else 31)+Vector3.UP*(4 if pod else 0),"life":1.45,"source":a.body.get_rid(),"owner":a.id,"pod":pod})
+			g.shots.append({"kind":tool.title,"body":n,"v":aim*(17 if pod else lerpf(18,45,power) if arrow else 31)+Vector3.UP*(4 if pod else 0),"life":1.45,"source":a.body.get_rid(),"owner":a.id,"pod":pod})
 			a.cool=.72 if arrow or pod else .43
-			g.swing_time=.32
-			if pod: consume(g,tool)
+			if not arrow: g.swing_time=.32
+			if pod:
+				if tool.count>1: tool.count-=1
+				else: consume(g,tool)
 		"Lockpick set":
 			g.closest_action()
 			var b=g.action.get("b")
@@ -250,6 +258,9 @@ func use(g,tool):
 					if rival.body==hit.collider: g.hurt(rival,aim,2 if start.distance_to(end)<12 else 1)
 				for b in g.pieces:
 					if b.node==hit.collider:
+						if b.kind=="Dune buggy":
+							g.damage_kart(b)
+							break
 						b.hp-=1
 						if b.hp<=0: g.destroy(b)
 						break
@@ -271,6 +282,7 @@ func consume(g,tool):
 	g.select_slot(5)
 
 func explode(g,hit):
+	g.fx.play("blast",hit.position)
 	var pos=hit.position
 	var flash=g.world.ball(g.world,pos,Vector3.ONE*.25,"ff8631")
 	flash.material_override=flash.material_override.duplicate()
@@ -282,7 +294,9 @@ func explode(g,hit):
 	tween.tween_callback(flash.queue_free)
 	for b in g.pieces.duplicate():
 		if b not in g.pieces: continue
-		if b.node==hit.collider: g.destroy(b)
+		if b.kind=="Dune buggy":
+			if b.node==hit.collider or b.pos.distance_to(pos)<3.1: g.damage_kart(b)
+		elif b.node==hit.collider: g.destroy(b)
 		elif b.pos.distance_to(pos)<3.1:
 			b.hp-=2
 			if b.hp<=0: g.destroy(b)
@@ -310,6 +324,8 @@ func explode(g,hit):
 
 func strike(g,shot,hit):
 	var p=hit.position if hit else shot.body.position
+	if shot.kind=="Stink pod": g.fx.play("stink",p)
+	elif hit and shot.kind!="Pinecone": g.fx.play("punch",p,-6)
 	if shot.kind=="Pinecone" and hit:
 		explode(g,hit)
 		return

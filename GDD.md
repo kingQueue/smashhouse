@@ -12,15 +12,19 @@ Squirrel, chipmunk, rabbit, raccoon, fox, mouse and beaver share movement and co
 
 Giant oak and pine groves give way to autumn trees, flowers, marsh reeds, rocky highlands and island lakes. Leaf boats and bridges provide crossings. An arch marks a luminous underground chamber. Weather events bring falling acorns and branches, gusts and temporary flooding. Wildlife provides movement without a predator threat.
 
-Collect honeycomb, wild berries, magical stones and lost trinkets. Sunken crowns reward swimming. Timber, stone and ore retain their original internal keys for compatibility. Players see twigs, pebbles and resin. Additional materials include clay, bark, leaves, spider silk, moss and acorn shells.
+Collect honeycomb, wild berries, magical stones and lost trinkets. Sunken crowns reward swimming. Timber, stone and ore retain their original internal keys for compatibility. Players see wood, pebbles and resin. Additional materials include clay, bark, leaves, spider silk, moss and acorn shells.
 
 ## Making a home
 
-Claim an empty hollow at its chest, convert a giant elder oak with an axe or build a new hollow from bark. Keep modular floors, walls, roofs, bridges, stairs and trapdoors for extensions. Ladders and silk ropes connect a clear six-unit climb to a ledge. Place them beside an elder oak's southern branch. Each claimed home contributes to the same score. Rivals have a protected construction radius.
+Claim an empty hollow at its chest, convert a giant elder oak with teeth or build a new hollow from bark. A round trunk surrounds a central stash, curved shelves and a sleeping loft. Brick decorations are exclusive to enclosed home interiors. The workshop offers forest crossings, hollow homes, defenses, decorations and karts. Ladders and silk ropes connect a clear six-unit climb to a ledge. Place them beside an elder oak's southern branch. Each claimed home contributes to the same score. Rivals have a protected construction radius.
 
 ## Raiding
 
-Use an acorn slingshot, thorn sword, stick bow, seed shotgun, mushroom launcher, pinecone grenade, stink pod or web sling. Acorn cannons, nest towers and seed turrets defend homes. Webs briefly immobilize targets and stink pods push them away. A wooden kart with acorn wheels provides a fast getaway. Warm wooden panels and gold highlights distinguish the workshop and inventory from the forest.
+Use an acorn slingshot, thorn sword, draw-and-release thorn bow, seed shotgun, mushroom launcher, pinecone grenade, stink pod or web sling. Reloadable pinecone launchers and seed turrets defend homes. Chewing yields resin on each bite, occasional pinecones and wood on felling. Rocks yield pebbles. Webs briefly immobilize targets and stink pods push them away. A wooden kart with acorn wheels provides a fast getaway. Warm wooden panels and gold highlights distinguish the workshop and inventory from the forest.
+
+## After dark
+
+An invulnerable antlered creature tracks exposed players at 4.6 units per second against a normal walk of 5. The score changes within 22 units, easing back beyond 25 or inside a hollow. Directional tool sounds and weapon reports are audible during play. Karts lose a part per hit and collapse on the third unless repaired with wood.
 
 ## Prototype boundaries
 

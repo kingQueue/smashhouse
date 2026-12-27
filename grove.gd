@@ -1,7 +1,7 @@
 extends RefCounted
 
 const SITES=[Vector3(-38,0,93),Vector3(33,0,-88),Vector3(-82,0,-50),Vector3(96,0,49),Vector3(-32,0,-20),Vector3(20,0,31),Vector3(13,0,-43),Vector3(-65,0,43)]
-const NAMES={"Dune buggy":"Oak kart","dune buggy":"oak kart","buggy":"kart","Cannon":"Acorn cannon","Guard tower":"Nest tower","Display":"Hoard chest","Timber":"Twigs","Metal":"Resin","Stone":"Pebbles","Shells":"Seeds","Rocket launcher":"Mushroom launcher","Shotgun":"Seed shotgun","Sword":"Thorn sword","Lockpick set":"Briar picks","Torch":"Firefly torch","skiff":"leaf boat","cabin":"hollow","Cabin":"Hollow","Turret":"Seed turret","Hands":"Paws","Floodlight":"Glowcap","Light post":"Firefly post"}
+const NAMES={"Dune buggy":"Oak kart","dune buggy":"oak kart","buggy":"kart","Cannon":"Pinecone launcher","Guard tower":"Nest tower","Display":"Hoard chest","Timber":"Wood","Metal":"Pine resin","Stone":"Pebbles","Shells":"Seeds","Rocket launcher":"Mushroom launcher","Shotgun":"Seed shotgun","Sword":"Thorn sword","Lockpick set":"Briar picks","Torch":"Firefly torch","skiff":"leaf boat","cabin":"hollow","Cabin":"Hollow","Turret":"Seed turret","Hands":"Paws","Floodlight":"Glowcap","Light post":"Firefly post"}
 var elders=[]
 var storm=0.0
 var wind=0.0
@@ -15,21 +15,21 @@ static func words(s):
 	return s
 
 static func crown(w,node,style):
-	w.beam(node,Vector3.UP*3.91,Vector3.UP*13,2.13,"65402b")
+	var stem=w.beam(node,Vector3.UP*6.33,Vector3.UP*13,3.2,"65402b")
+	stem.mesh.radial_segments=24
+	stem.mesh.top_radius=1.6
 	for i in 7:
 		var d=Vector3.RIGHT.rotated(Vector3.UP,i*TAU/7)
 		var p=Vector3.UP*(10.5+i%3*1.8)+d*4.5
-		w.beam(node,Vector3.UP*6.3,p,.85,"78492a")
+		w.beam(node,Vector3.UP*6.95,p,.85,"78492a")
 		w.facet(node,p,Vector3(8,6.8,8),["668522","bf5927","517732","43754c","809729"][(style+i%2)%5])
 	w.facet(node,Vector3.UP*15,Vector3(11,9,11),"87a235" if style!=1 else "df8734")
 
-static func bark(w,node):
-	for side in [-1,1]:
-		for j in 4:
-			var p=Vector3(side*(1.41+.48*j),0,.08)
-			w.beam(node,p-Vector3.UP*.17,p+Vector3.UP*3.2,.365,["78482b","8a532b","673c27","754122"][j])
-			w.beam(node,p+Vector3.UP*1.3,p+Vector3.BACK*(.56+j*.15),.28,"714029")
-			w.facet(node,p+Vector3.UP*3,Vector3(1.3,.59,1.41),"749535" if j%2 else "91a33c")
+static func trunk(w,node,style):
+	var wood=preload("res://hollow.gd")
+	wood.disk(w,node,Vector3.UP*3.14,3.12,6.54,"653b23",true)
+	for j in range(-24,24):
+		wood.bark_strip(w,node,Vector3.ZERO,j,-.17,6.37,style,false)
 
 static func access(w,node,rope):
 	if rope:
@@ -48,24 +48,16 @@ func populate(g):
 		tree.position=p
 		elders.append(tree)
 		w.clear_plants(p,3.5)
-		w.box(tree,Vector3.UP*4,Vector3(5.9,8,5.9),"653b23",true)
-		for j in 4:
-			var n=Node3D.new()
-			tree.add_child(n)
-			n.rotation.y=j*PI/2
-			for k in 10:
-				var a=Vector3(k*.63-2.85,-.26,3)
-				w.beam(n,a,a+Vector3.UP*8,.46,"764523" if k%2 else "814e2d")
+		trunk(w,tree,i%5)
 		crown(w,tree,i%5)
 		w.box(tree,Vector3(0,5.82,3.9),Vector3(5,.33,2.4),"9a5931",true)
 		g.drop(p+Vector3(0,6,4),g.treasure(5))
-		g.drop(p+Vector3(0,0,5),g.supplies.item(g.supplies.EXTRA[6+i%5]))
+		if randf()<.20: g.drop(p+Vector3(0,0,5),g.supplies.item(["Slingshot","Thorn bow","Stink pod","Web sling"].pick_random()))
 	for j in 40:
 		var center=g.drops[j].pos
 		var at=center+Vector3(2.4,0,2.4)
 		at.y=w.shore_height(at)
 		if at.y>=0: g.drop(at,{"title":g.MATERIAL_NAMES[4+j%5],"count":4,"value":0})
-	for j in 5: g.drop(Vector3(-27+2*j,0,89),g.supplies.item(g.supplies.EXTRA[6+j]))
 	var c=w.earth.tile(g.cave)
 	for x in range(-4,1):
 		for z in range(-1,2):

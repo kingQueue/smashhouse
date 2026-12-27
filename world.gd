@@ -145,11 +145,34 @@ func generate():
 	daylight.directional_shadow_max_distance = 55
 	light(false)
 
+var moon
+const MOON_DIR=Vector3(.32,.57,-.76)
+
+func moon_at(p):
+	if moon and moon.visible: moon.position=p+MOON_DIR.normalized()*410
+
 func light(night):
-	daylight.light_energy = 0.009 if night else 0.84
+	if not moon:
+		moon=ball(self,MOON_DIR*410,Vector3.ONE*56,"d5e9ff")
+		moon.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var mat=StandardMaterial3D.new()
+		mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.disable_fog=true
+		mat.albedo_color=Color("d9eaff")
+		moon.material_override=mat
+		for j in 6:
+			var d=Vector3(.29*sin(j*2.4),.29*cos(j*2.4),.375)
+			var spot=ball(moon,d,Vector3.ONE*(.09+.05*sin(j)),"abc4e8")
+			spot.material_override=mat.duplicate()
+			spot.material_override.albedo_color=Color("b6ceec")
+			spot.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	moon.visible=night
+	if night: daylight.look_at(-MOON_DIR)
+	else: daylight.rotation_degrees=Vector3(-48,-35,0)
+	daylight.light_energy = 0.066 if night else 0.84
 	daylight.light_color = Color("8eaefc") if night else Color("ffe4bc")
-	sky.ambient_light_energy = 0.045 if night else 0.6
-	sky.background_energy_multiplier = 0.003 if night else 1.0
+	sky.ambient_light_energy = 0.058 if night else 0.6
+	sky.background_energy_multiplier = 0.009 if night else 1.0
 	sky.fog_light_energy = 0.003 if night else 0.9
 
 func wind(color,layer):
@@ -231,10 +254,6 @@ func stone(p,size,solid=true,ore_override=-1):
 		col.shape.radius=minf(size.x,size.z)*0.43
 		body.add_child(col)
 		var ore=deposits.size()%4==1 if ore_override<0 else ore_override==1
-		if ore:
-			for i in 5:
-				var v=Vector3(0.34*size.x,0.18*size.y,0).rotated(Vector3.UP,i*TAU/5)
-				facet(body,v,Vector3.ONE*size.y*0.31,"ef9d2e")
 		deposits.append({"node":body,"model":obj,"pos":p,"hp":rock_hits(size),"ore":ore,"size":size})
 		boulders.append(p)
 	return obj

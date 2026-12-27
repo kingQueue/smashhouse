@@ -48,7 +48,7 @@ func run():
 		g.hud.catalog_click(Vector2(208,169+i*54))
 		assert(g.tab==i and not g.catalog_items().is_empty())
 	g.tab=0
-	g.hud.catalog_click(g.hud.card(5).get_center())
+	g.hud.catalog_click(g.hud.card(0).get_center())
 	assert(g.state=="build" and g.selection==9 and g.cam.position.y<7)
 	g.turn=1
 	var sections=[]

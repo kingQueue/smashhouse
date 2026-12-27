@@ -11,10 +11,22 @@ Click either side of each menu row to change the animal, coat, markings, headwea
 ## Your first trip
 
 1. Open the door with E and find the central chest. Walk over valuables to collect them and press E at the chest to bank them.
-2. Use the axe on trees for twigs, bark and leaves. Mine rocks for pebbles or amber pine resin. Dig for clay. Search the forest floor for extra supplies including silk, moss and acorn shells.
-3. Follow a green tree marker. Face the elder oak from its south side and build a ladder or rope six steps from the trunk center, facing north. Press E to reach the branch. To hollow the oak, equip the axe and press E next to the trunk.
+2. Select Teeth with 1 and hold left click next to a tree for wood. Forage for bark and leaves. Collect pine resin on every bite and pinecones on about 22% of bites. Mine rocks for pebbles. Dig for clay. Search the forest floor for extra supplies including silk, moss and acorn shells.
+3. Follow a green tree marker. Face the elder oak from its south side and build a ladder or rope six steps from the trunk center, facing north. Press E to reach the branch. To hollow the oak, select Teeth and press E next to the trunk.
 4. At the purple diamond, take the silk rope to the glowing cave. Take a leaf boat to an island or bridge the lake.
-5. Build a hollow with six bark from B → Grove, or claim an unowned hollow at its chest. Protect your stash with alarms, acorn cannons and nest towers.
+5. Build a hollow with six bark from the Grove tab in B, or claim an unowned hollow at its chest. Stump-shaped seed turrets fire acorns. Stand beside your pinecone launcher and press E or R to load up to three collected cones. It starts empty. Use E at the indoor ladder to access the loft.
+
+## Pack and workshop
+
+Press Tab or I to open your pack. Click an item to equip it. Right-click an item to drop it, or hold Shift and right-click to split one off a stack. Step away and return to collect it again. Teeth and paws are permanent. Dropped starting tools return to their own slots when recovered. You can carry one of each tool or weapon, including single-use weapons. Materials, pinecones and seeds stack.
+
+Hold left click with a thorn bow to draw, then release to fire. A full draw takes 0.88 seconds. Switching items cancels the shot. Elder oaks have a 20% chance to hold a random field weapon. Unclaimed homes have a 15% chance of a rare tool or weapon.
+
+A kart sheds parts as it takes damage and collapses on hit three. Park and press R beside it to spend two wood and restore one hit. Use clay in the Brick decor tab for a hearth, planter or lamp inside an enclosed home you own. Clay still fills excavations.
+
+## Moonlight
+
+Listen for the change in music when the antlered cryptid closes in. It hunts outdoors and cannot be killed. Run into any hollow for shelter, including its loft. Tools and weapons make directional sounds.
 
 ## Controls
 
@@ -47,6 +59,8 @@ godot --headless --fixed-fps 60 --script tests/outposts.gd
 godot --headless --fixed-fps 60 --script tests/wilds.gd
 godot --headless --fixed-fps 60 --script tests/woodland.gd
 godot --headless --fixed-fps 60 --script tests/match.gd
+godot --headless --fixed-fps 60 --script tests/hollows.gd
+godot --headless --fixed-fps 60 --script tests/afterdark.gd
 godot --headless --fixed-fps 60 --script tests/full.gd
 ```
 

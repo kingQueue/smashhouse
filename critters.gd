@@ -30,6 +30,8 @@ static func make(w,parent,opts):
 	w.facet(spine,Vector3(0,.05,-.18),Vector3(.65,.78,.44),cream)
 	w.facet(head,Vector3.ZERO,Vector3(1.16,1.02,.97),fur)
 	var snout=.51 if k==4 else .425
+	var jaw=pivot(head,"Jaw",Vector3(0,-.26,-snout))
+	w.facet(jaw,Vector3.ZERO,Vector3(.34,.137,.23),cream)
 	for side in [-1,1]:
 		var id="L" if side<0 else "R"
 		var leg=pivot(m,"leg"+id,Vector3.UP*.59)
@@ -58,7 +60,7 @@ static func make(w,parent,opts):
 		w.facet(head,Vector3(.096*side,-.15,-snout),Vector3(.306,.246,.28),cream)
 		if opts[2]==1:
 			for j in 3: w.ball(head,Vector3(side*(.28+.047*j),-.135+.029*(j%2),-.47+j*.008),Vector3.ONE*.032,dark)
-		if k in [2,5,6]: w.box(head,Vector3(side*.048,-.298,-.48),Vector3(.085,.14,.06),"fffdf2")
+		w.box(head,Vector3(side*.048,-.298,-snout-.065),Vector3(.085,.14,.06),"fffdf2")
 		if k in [3,5,2]:
 			for j in 2: w.beam(head,Vector3(.246*side,-.17,-.47),Vector3(.67*side,-.205+j*.116,-.49),.009,ink)
 	w.facet(head,Vector3(0,-.089,-snout-.124),Vector3(.183,.121,.12),"df7770" if k in [2,5] else ink)

@@ -2,6 +2,11 @@ extends RefCounted
 
 const DURATION = 900.0
 const LIMIT = 20
+const UNIQUE=["Slingshot","Sword","Shotgun","Rocket launcher","Lockpick set","Thorn bow","Web sling","Stink pod"]
+
+func duplicate_tool(a,item):
+	var title=item.get("title","")
+	return title in UNIQUE and a.bag.any(func(obj):return obj.get("title","")==title)
 var left := DURATION
 var homes := []
 var players := []
@@ -41,6 +46,7 @@ func take(a,items):
 	for player in players:
 		if is_same(player.bag,items) and not may_take(a,player.id): return false
 	if left <= 0 or a.down > 0 or a.bag.size()>=LIMIT or items.is_empty(): return false
+	if duplicate_tool(a,items.back()): return false
 	a.bag.append(items.pop_back())
 	return true
 

@@ -93,12 +93,18 @@ func _draw():
 	label("N",1144,35,14)
 	var cash=0
 	for item in a.bag: cash+=item.value
+	if g.state=="pack":
+		pack()
+		return
 	if g.state=="catalog":
 		catalog()
 		return
 	hotbar(g,cash)
 	if g.state in ["play","build"]:
 		var target=g.aim_pixel()
+		if g.drawing:
+			draw_arc(target,16,0,TAU,36,INK,5,true)
+			draw_arc(target,16,-PI*.5,TAU*g.charge-PI*.5,36,TEAL if g.charge>=1 else GOLD,3,true)
 		draw_circle(target,4,INK)
 		draw_circle(target,2.8,WHITE)
 		if g.impact>0: draw_arc(target,10+14*(1-g.impact),0,TAU,32,Color(1.0,0.8,0.4,g.impact),3)
@@ -141,7 +147,7 @@ func _draw():
 	if g.state=="pause":
 		panel(315,100,650,520)
 		label("FIELD GUIDE",361,165,34,GOLD)
-		var lines=["WASD    Move       Shift    Sprint       Ctrl    Bush disguise","Water    Space to rise, WASD to search below","Wheel    Equip       Left click    Use tool or fill with clay","E    Interact, deposit or board       Right click    Drop","Hands    Punch       Sprint + punch    Tackle","Q    Revive       H    Headlights       R    Reload","B    Build catalog       R    Rotate       Click    Place","F    Remove highlighted piece       PgUp/Dn    Floor","Map    Green trees are elder oaks, purple marks the cave","ESC    Resume"]
+		var lines=["WASD    Move       Shift    Sprint       Ctrl    Bush disguise","Water    Space to rise, WASD to search below","Wheel    Equip       Left click    Use tool or fill with clay","E    Interact, deposit or board       Right click    Drop","Hands    Punch       Sprint + punch    Tackle","Q    Revive     H    Lights     R    Repair kart or reload","B    Build catalog       R    Rotate       Click    Place","F    Remove highlighted piece       PgUp/Dn    Floor","Map    Green trees are elder oaks, purple marks the cave","ESC    Resume"]
 		for i in lines.size(): label(lines[i],361,215+39*i,18,TEAL if i==8 else WHITE)
 	if g.state=="end":
 		panel(300,218,680,268)
@@ -165,7 +171,7 @@ func hotbar(g,cash):
 	label("CARRIED   $%d"%cash,160,609,16,GOLD)
 	var verb="Use"
 	match g.slot:
-		0: verb="Chop"
+		0: verb="Hold to chew"
 		1: verb="Switch off" if g.lamp.visible else "Switch on"
 		2: verb="Dig"
 		3: verb="Smash"
@@ -180,18 +186,20 @@ func hotbar(g,cash):
 			"Sword": hint="LMB   Slash"
 			"Rocket launcher": hint="LMB   Fire once"
 			"Lockpick set": hint="LMB   Bypass lock"
-			"Slingshot","Thorn bow","Web sling","Stink pod","Pinecone": hint="LMB   Launch"
+			"Thorn bow": hint="Release to shoot   %d%%"%roundi(g.charge*100) if g.drawing else "Hold LMB to draw"
+			"Slingshot","Web sling","Stink pod","Pinecone": hint="LMB   Launch"
 			"Shells": hint="LMB   Reload"
 	if g.sneak: hint="Bush    /    "+hint
-	if g.driving!=null: hint="Driving   /   %d km/h    Lights %s"%[roundi(absf(g.driving.speed)*3.6),"ON" if g.driving.lamps[0][0].visible else "OFF"]
+	if g.driving!=null: hint="Kart %d/3    /    %d km/h    Lights %s"%[g.driving.hp,roundi(absf(g.driving.speed)*3.6),"ON" if g.driving.lamps[0][0].visible else "OFF"]
 	if g.state=="build": hint="Space   Jump     F   Remove"
 	label(hint if g.driving!=null else g.selected_name+"    /    "+hint,370,609,17,WHITE,525)
-	if g.driving==null: label("Wheel   Equip      B   Catalog      Esc   Exit" if g.state=="build" else "Wheel   Equip      B   Build      Esc   Help",910,609,15,TEAL)
+	if g.driving==null: label("Wheel   Equip      B   Catalog      Esc   Exit" if g.state=="build" else "Tab   Pack     B   Build     Esc   Help",910,609,15,TEAL)
 	for i in 26:
 		var x=44+45*i+(14 if i>=6 else 0)
 		var active=i==g.slot
 		rounded(Rect2(x,625,42,59),GOLD if active else Color("684129"),7)
 		if active: rounded(Rect2(x+2,627,38,55),Color("594936"),6)
+		if i<6 and g.TOOLS[i] in g.missing_tools: continue
 		if i<6:
 			thumb(5,i,Rect2(x,640,45,35))
 		elif i-6<g.me.bag.size():
@@ -202,7 +210,6 @@ func hotbar(g,cash):
 		if i<9: label(i+1,x+6,639,10,TEAL)
 
 func card(i):
-	if game.tab<3: return Rect2(395+(i%3)*238,145+floori(i/3.0)*117,225,110)
 	return Rect2(395+(i%3)*238,147+floori(i/3.0)*152,225,141)
 
 func catalog_click(p):
@@ -241,6 +248,8 @@ func catalog():
 		rounded(r,TEAL if selected else (Color("925931") if r.has_point(mouse) else Color("62351e")),9)
 		label(g.TABS[i],207,r.position.y+33,18,INK if selected else WHITE)
 
+	if g.tab==2: label("Indoors only",398,348,18,GOLD)
+	if g.tab==3: label("Load up to 3 pinecones at a launcher with E.",398,490,16,GOLD)
 	label("R   Rotate",191,538,15)
 	label("PgUp / Dn   Floor",191,565,15)
 	label("Click   Build",191,592,15)
@@ -252,9 +261,64 @@ func catalog():
 		var p=rect.position
 		if hover: rounded(rect.grow(2),GOLD)
 		rounded(rect,Color("85502b") if hover else Color("59331e"),12)
-		thumb(9 if g.tab==6 else 7 if g.tab==5 else g.tab,i,Rect2(p.x+58,p.y+1,109,82) if g.tab<3 else Rect2(p.x+44,p.y+1,137,103))
-		label(g.BUILD[id],p.x+13,rect.end.y-14,16)
+		thumb(7 if g.tab==5 else g.tab,i,Rect2(p.x+44,p.y+1,137,103))
+		label(g.BUILD[id],p.x+10,rect.end.y-14,13 if id==20 else 16)
 		var resource=g.resource_for(id)
 		var stack=g.supply(g.me,resource)
-		label("%d %s"%[g.COST[id],resource],p.x+136,rect.end.y-14,13,GOLD if stack!=null and stack.count>=g.COST[id] else Color("ffae8c"))
+		label("%d %s"%[g.COST[id],resource],p.x+141,rect.end.y-14,12,GOLD if stack!=null and stack.count>=g.COST[id] else Color("ffae8c"))
 	label("Your view stays in third person while placing.    •    Right-click to change pieces.",191,637,15,TEAL)
+
+func pack_rect(i):
+	if i<6: return Rect2(146+i*166,141,155,71)
+	var j=i-6
+	return Rect2(146+(j%5)*199,244+floori(j/5.0)*86,189,79)
+
+func pack_click(p,button,one):
+	if button not in [1,2]: return
+	if Rect2(1052,66,75,55).has_point(p) or not Rect2(112,51,1056,615).has_point(p):
+		game.close_catalog()
+		return
+	for i in 6+game.me.bag.size():
+		if not pack_rect(i).has_point(p): continue
+		if i<6 and game.TOOLS[i] in game.missing_tools: return
+		if button==2: game.discard(i,one)
+		else:
+			game.select_slot(i)
+			game.close_catalog()
+		return
+
+func pack():
+	var g=game
+	var mouse=get_local_mouse_position()
+	draw_rect(Rect2(Vector2.ZERO,size),Color("19120fad"))
+	panel(112,51,1056,615)
+	label("Trail pack",146,105,31,GOLD)
+	label("%d / 20 slots"%g.me.bag.size(),350,103,18,TEAL)
+	label("Close   ×",1034,102,18)
+	for i in 26:
+		var r=pack_rect(i)
+		var p=r.position
+		var empty=i>=6+g.me.bag.size() or (i<6 and g.TOOLS[i] in g.missing_tools)
+		var hover=r.has_point(mouse) and not empty
+		if i==g.slot: rounded(r.grow(2),GOLD,11)
+		rounded(r,Color("48291e" if empty else "97522c" if hover else "693d27"),10)
+		if empty: continue
+		var name=g.slot_name(i)
+		var amount="Fixed" if i in [0,5] else "Tool"
+		var col=i
+		var row=5
+		if i>=6:
+			var item=g.me.bag[i-6]
+			if item.value: amount="$"+str(item.value)
+			elif name=="Shotgun": amount="%d / 2 seeds"%item.loaded
+			elif name not in g.Rules.UNIQUE: amount="× "+str(item.count)
+			if name in g.supplies.EXTRA:
+				row=8
+				col=g.supplies.EXTRA.find(name)
+			else:
+				row=6
+				col=g.ITEMS.find(name) if item.value else 6+g.MATERIAL_NAMES.find(name)
+		thumb(row,col,Rect2(p.x+2,p.y+14,61,46))
+		label(name,p.x+60,p.y+31,12 if g.Grove.words(name).length()>13 else 14)
+		label(amount,p.x+60,p.y+54,13,TEAL)
+	label("Click to equip     •     Right-click to drop     •     Shift + right-click to drop one from a stack",146,626,18,GOLD)
