@@ -29,7 +29,7 @@ func populate(g):
 		if h.owner!=-1: continue
 		var found=rare(randf())
 		g.drop(h.pos+Vector3(1.44,.1,1.35),item(found) if found!="" else g.treasure())
-		if randf()<.16: g.part(h,"Dune buggy",h.pos+Vector3(6.8,0,1),0)
+		if randf()<.16: g.part(h,"Dune buggy",h.pos+Vector3(9.7,0,3.5),0)
 	for center in w.LAKES:
 		var angle=randf()*TAU
 		for i in 2:
@@ -59,7 +59,7 @@ func available(g,p):
 	for a in g.rules.players:
 		if g.flat_dist(p,a.body.position)<10: return false
 	for b in g.pieces:
-		if b.kind=="Branch room" and g.flat_dist(b.pos+b.node.basis.z*2.7,p)<5: return false
+		if b.kind=="Branch room" and g.flat_dist(b.pos+b.node.basis.z*b.node.get_meta("size").y*.5,p)<6.2: return false
 		var radius=5 if b.kind in ["Foundation","Guard tower","Deck","Roof","Gable roof","Flat roof"] else 3.6
 		if g.flat_dist(b.pos,p)<radius: return false
 	return true
@@ -169,12 +169,13 @@ func start_audio(g):
 		music.append(player)
 		if track=="day" and DisplayServer.get_name()!="headless": player.play()
 
-func dusk(g):
+func dusk(g,night=true):
 	var fade=g.create_tween().set_parallel()
 	for i in music.size():
-		if i and DisplayServer.get_name()!="headless": music[i].play()
-		fade.tween_property(music[i],"volume_db",[-65.0,-16.0,-23.0][i],2.5)
-	fade.chain().tween_callback(music[0].stop)
+		if (i>0)==night and not music[i].playing and DisplayServer.get_name()!="headless": music[i].play()
+		fade.tween_property(music[i],"volume_db",([-65.0,-16.0,-23.0] if night else [-14.0,-65.0,-65.0])[i],2.5)
+	for i in music.size():
+		if (i>0)!=night: fade.chain().tween_callback(music[i].stop)
 
 func reload_gun(g,gun):
 	var ammo=g.supply(g.me,"Shells")

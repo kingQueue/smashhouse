@@ -73,7 +73,18 @@ func spawn(g):
 			for j in 5: w.facet(model,Vector3(s*.381,2.06-j*.12,-.5+j*.21),Vector3(.35,1.36-j*.11,.35),"171621").rotation.x=-.33
 
 func tick(g,dt):
-	if not g.rules.night(): return
+	if not g.rules.night():
+		if body:
+			body.queue_free()
+			body=null
+			legs.clear()
+			route.clear()
+			plan_in=0
+			rest=0
+			danger=false
+			blend=0
+			music.stop()
+		return
 	if not body: spawn(g)
 	var p=body.position
 	var dist=p.distance_to(g.me.body.position)

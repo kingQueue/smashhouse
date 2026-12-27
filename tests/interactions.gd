@@ -16,7 +16,7 @@ func run():
 	p.bag.append(g.treasure(3))
 	g.interact()
 	assert(g.rules.score(0)==700)
-	p.body.position=rival.pos+Vector3.BACK*3.5
+	p.body.position=rival.door.pos+Vector3.BACK*.7
 	g.interact()
 	assert(g.state=="pick")
 	g.angle=g.target_angle

@@ -189,6 +189,7 @@ func tick(g,dt):
 	if storm>0:
 		storm=maxf(0,storm-dt)
 		rain.position=g.me.body.position+Vector3.UP*9
+		rain.visible=not g.stalker.sheltered(g,g.me.body.position) and not g.stalker.sheltered(g,g.cam.position)
 		w.flood=1.63*minf(1,minf(storm,35-storm)/6)
 		for chunk in w.earth.chunks.values():
 			if chunk[0].get_parent().get_child_count()>2:

@@ -1,6 +1,6 @@
 # Nut & Run
 
-Play a 15-minute, third-person forest heist against one to three computer rivals. Everyone starts with a flagged hollow and a chest. Only treasure in your own chests scores. At 7:30 remaining, rivals can start stealing. At one minute remaining, the map reveals rival hollows.
+Play a 15-minute, third-person forest heist against one to three computer rivals. Everyone starts with a flagged hollow and a chest. Only treasure in your own chests scores. Each day and each night lasts 90 seconds. The clock shows time until dusk, dawn or the finish. Raids open at dusk and end at dawn. At one minute remaining, the map reveals rival hollows.
 
 ## Play
 
@@ -26,7 +26,9 @@ A kart sheds parts as it takes damage and collapses on hit three. Park and press
 
 ## Branch rooms and furniture
 
-Stand on the ground floor of a hollow you own. Open B, choose Rooms and select Branch room. Face a side wall or the back wall. A green doorway means the branch has clearance. Click to spend eight wood and open a walk-in room. Clear trees and other obstructions outside first. The front door stays in place. Each eligible wall can hold one room.
+Open B, choose Rooms and select Branch room. Face any of the four walls on the ground floor or loft of a hollow you own. The loft gallery wraps around the ladder opening. A green doorway means the branch has clearance. Each room costs eight wood. Five shuffled designs vary in width and length. Press R to try another design if one is too large. A front extension leaves an open outer entrance and keeps your original door lock. Add more rooms from the end or either side of an extension. Remove outer rooms first.
+
+Press E at the green chest with logs on its lid to manage materials. Click Store or Withdraw for a full stack, or hold Shift to move one. Press E or Esc to close. The central chest still scores valuables.
 
 Use the same tab to place a table (three wood), woven chair (two cattails) or reed lamp (three cattails). Look down to place closer and use R to rotate. Press E near a patch of brown cattails by a lake or river to gather two to four stalks. Furniture fits in your main room, loft or branches. Removing a branch with F restores its wall and removes its furnishings.
 
@@ -68,6 +70,7 @@ godot --headless --fixed-fps 60 --script tests/match.gd
 godot --headless --fixed-fps 60 --script tests/hollows.gd
 godot --headless --fixed-fps 60 --script tests/afterdark.gd
 godot --headless --fixed-fps 60 --script tests/rooms.gd
+godot --headless --fixed-fps 60 --script tests/canopy.gd
 godot --headless --fixed-fps 60 --script tests/full.gd
 ```
 

@@ -34,8 +34,12 @@ func deposit(a,h):
 		moved = true
 	return moved
 
+const PHASE=90.0
+func phase_left():
+	return 0 if left<=0 else (ceili(left)-1)%int(PHASE)+1
+
 func night():
-	return left>0 and left<=DURATION/2.0
+	return left>0 and ceili(left/PHASE)%2==1
 
 func may_take(a,owner):
 	return owner<0 or owner==a.id or night()

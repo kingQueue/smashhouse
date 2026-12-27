@@ -50,7 +50,7 @@ func run():
 	g.pitch=-0.7
 	a.cool=0
 	click(g)
-	assert(g.supply(a,"Clay").count in [2,3])
+	assert(g.supply(a,"Clay").count-1 in [2,3])
 	assert(g.world.earth.surface_at(Vector3.ONE)==-3)
 	assert(g.excavate(Vector2i.ZERO,-6))
 	assert(g.excavate(Vector2i.RIGHT,-6))

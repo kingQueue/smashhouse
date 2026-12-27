@@ -73,7 +73,7 @@ func run():
 	g.state="build"
 	for id in g.BRICK:
 		g.selection=id
-		g.cursor=h.pos+Vector3(5,0,0)
+		g.cursor=h.pos+Vector3(g.Hollow.R+.1,0,0)
 		assert(not g.can_place())
 		g.cursor=h.pos+Vector3(1.58,0,-.66)
 		assert(g.can_place())

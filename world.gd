@@ -51,6 +51,8 @@ func height(x: float, z: float) -> float:
 	var r = point.length()
 	var n = noise.get_noise_2d(x,z)
 	var hills = smoothstep(115,210,r) * (19 + 28*n) + smoothstep(165,246,r)*38
+	if r>115 and r<132:
+		for start in STARTS: hills*=smoothstep(16,21,point.distance_to(Vector2(start.x,start.z)))
 	var river = abs(x - 64 - sin(z*0.056)*8)
 	var water = (1-smoothstep(3,8,river))*smoothstep(75,106,z)
 	for center in LAKES:
@@ -74,7 +76,7 @@ func rock_hits(size):
 
 func forest():
 	for i in STARTS.size():
-		trees.append([STARTS[i]+Vector3(-8,0,2),1.0,0])
+		trees.append([STARTS[i]+Vector3(-10,0,5.5),1.0,0])
 	trunk_body.collision_layer=4
 	trunk_body.collision_mask=0
 	add_child(trunk_body)
@@ -88,7 +90,7 @@ func forest():
 		if p.distance_to(Vector3(5,0,-36))<18: continue
 		if absf(p.z)<2 and p.x>30: continue
 		if p.z>30 and p.x>0 and p.x<50 and i%4: continue
-		if preload("res://grove.gd").SITES.any(func(s):return s.distance_to(p)<6): continue
+		if preload("res://grove.gd").SITES.any(func(s):return s.distance_to(p)<8): continue
 		trees.append([p,randf_range(0.55,1.55),0])
 	tree_slots.resize(trees.size())
 	for tree in trees:
@@ -282,8 +284,8 @@ func shrubs(clusters):
 	shrub_mesh.surface_set_material(0,mat)
 	var spots=[]
 	for p in STARTS:
-		spots.append(p+Vector3(5,0,6))
-		spots.append(p+Vector3(-5,0,5))
+		spots.append(p+Vector3(6,0,8))
+		spots.append(p+Vector3(-7,0,7))
 	for i in range(0,clusters.size(),68):
 		if not lodge_site(clusters[i]): spots.append(clusters[i])
 	var batch=MultiMeshInstance3D.new()
@@ -432,7 +434,7 @@ func landscape():
 	for i in 345:
 		var p=at(randf_range(-198,198),randf_range(-198,198))
 		if p.y<0 or p.y>29 or absf(p.z)<5: continue
-		if preload("res://grove.gd").SITES.any(func(s):return s.distance_to(p)<6): continue
+		if preload("res://grove.gd").SITES.any(func(s):return s.distance_to(p)<8): continue
 		if p.distance_to(Vector3(-38,0,5))<10: continue
 		if absf(p.z)<10 and absf(p.x)<15: continue
 		if lodge_site(p) or p.distance_to(Vector3(5,0,-36))<17: continue
@@ -719,7 +721,7 @@ func clear_cut(cell):
 
 func lodge_site(p):
 	for site in preload("res://supplies.gd").LODGES+STARTS:
-		if p.distance_to(site)<11: return true
+		if p.distance_to(site)<17.5: return true
 	return false
 
 var cattails=[]

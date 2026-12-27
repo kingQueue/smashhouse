@@ -42,7 +42,7 @@ func run():
 	assert(not g.can_place())
 	await physics_frame
 	await physics_frame
-	for j in 75:
+	for j in 98:
 		p.velocity=Vector3(0,-1,-5)
 		p.move_and_slide()
 		await physics_frame
@@ -67,12 +67,12 @@ func run():
 	assert(h.branches.size()==1)
 	g.yaw=PI
 	g.snap_build()
-	assert(not g.can_place())
+	assert(g.can_place() and g.branch_wall.kind=="Door")
 	p.position=g.rules.homes[1].pos+Vector3(0,.1,2)
 	g.yaw=0
 	g.snap_build()
 	assert(not g.can_place())
-	p.position=h.pos+Vector3.BACK*7
+	p.position=h.pos+Vector3.BACK*11
 	g.cursor=h.pos+Vector3.BACK*9
 	for id in [15,32,35,36,37]:
 		g.selection=id

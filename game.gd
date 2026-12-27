@@ -35,6 +35,10 @@ const FINISHES=[0,3]
 const BRANCH=34
 const FURNISH=[15,31,32,33,35,36,37]
 var branch_wall=null
+var port_id=-1
+var design=0
+var design_bag=[]
+var material_box=null
 const BRICK=[31,32,33]
 var missing_tools=[]
 var world = World.new()
@@ -165,11 +169,11 @@ func _ready():
 	cam.set_meta("ears",listener)
 	cam.far = 550
 	lamp.position.z = -0.5
-	lamp.spot_range = 25
-	lamp.light_energy = 12
+	lamp.spot_range = 38
+	lamp.light_energy = 18
 	lamp.shadow_bias=0.16
 	lamp.shadow_normal_bias=2.5
-	lamp.spot_angle=34
+	lamp.spot_angle=48
 	lamp.shadow_enabled=true
 	lamp.visible = false
 	var layer = CanvasLayer.new()
@@ -208,7 +212,7 @@ func start(count):
 		h.door.locked = true
 		a.body = CharacterBody3D.new()
 		add_child(a.body)
-		a.body.position = h.pos + Vector3(0,0.2,6.5)
+		a.body.position = h.pos + Vector3(0,0.2,8.75)
 		a.body.floor_snap_length = 0.42
 		a.step=AudioStreamPlayer3D.new()
 		a.step.unit_size=6
@@ -359,8 +363,13 @@ func cabin(p,id,starter=true):
 			var dir=Vector3.BACK.rotated(Vector3.UP,side*PI/2)
 			var kind=["Door","Window","Wall","Window" if h.style==4 else "Wall"][side]
 			part(h,kind,p+dir*Hollow.R,side)
-		part(h,"Roof",p,0)
+		var roof=part(h,"Roof",p,0)
+		for side in 4:
+			var dir=Vector3.BACK.rotated(Vector3.UP,side*PI/2)
+			var upper=part(h,"Loft wall",p+dir*Hollow.R+Vector3.UP*Hollow.LOFT,side)
+			upper.anchor=roof.node
 		h.forming=false
+		part(h,"Material chest",p+Vector3(3.62,0,-2.46),3)
 	if id<0: h.stash.append(treasure())
 	refresh(h)
 	return h
@@ -393,9 +402,16 @@ func part(h,kind,p,rot,style_override=-1,length=6.0):
 			_: Hollow.section(world,b)
 		return b
 	match kind:
+		"Material chest":
+			b.stock={}
+			Hollow.storehouse(world,body)
 		"Branch room":
-			Hollow.branch(world,body,style)
-			world.clear_plants(p+body.basis.z*2.8,2.92)
+			b.design=design
+			var entry=branch_wall!=null and (branch_wall.kind=="Door" or (port_id==0 and branch_wall.node.get_meta("entry",false)))
+			Hollow.branch(world,body,design,entry)
+			if branch_wall!=null and port_id<0 and not entry: Hollow.portal(world,body,style)
+			var size=Hollow.SIZES[design]
+			if absf(h.pos.y-p.y)<.1: world.clear_plants(p+body.basis.z*size.y*.5,maxf(size.y*.5,size.x))
 		"Chair","Table","Reed lamp": Hollow.furniture(world,body,kind)
 		"Brick hearth","Brick planter","Brick lamp":
 			Hollow.decor(world,body,kind)
@@ -591,8 +607,13 @@ func destroy(b):
 	if b.kind=="Branch room":
 		h.branches.erase(b.node)
 		if b.anchor and not b.anchor.is_queued_for_deletion():
-			b.anchor.show()
-			b.anchor.collision_layer=1
+			if b.get("port",-1)>=0: Hollow.toggle_port(b.anchor,b.port,true)
+			elif not b.anchor.visible:
+				b.anchor.show()
+				b.anchor.collision_layer=1
+	if b.kind=="Material chest":
+		for key_name in b.stock:
+			if b.stock[key_name]>0: drop(b.pos,{"title":key_name,"value":0,"count":b.stock[key_name]},-1,h.owner)
 	for child in pieces.duplicate():
 		if child.anchor==b.node: destroy(child)
 	nav_dirty = true
@@ -656,7 +677,34 @@ func release_bow():
 func _notification(what):
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and (drawing or chewing): cancel_use()
 
+func transfer_material(id,withdraw,one):
+	if material_box not in pieces or material_box.home.owner!=0: return
+	var key_name=MATERIAL_NAMES[id]
+	var stock=material_box.stock
+	var stack=supply(me,key_name)
+	var held_count=stack.count if stack else 0
+	var stored=stock.get(key_name,0)
+	var amount=stored if withdraw else held_count
+	if amount<=0: return
+	if one: amount=1
+	if withdraw:
+		if not stack and me.bag.size()>=Rules.LIMIT:
+			say("Pack full")
+			return
+		stock[key_name]=stored-amount
+		harvest(key_name,amount)
+	else:
+		stock[key_name]=stored+amount
+		spend(stack,amount)
+	fx.play("click",material_box.pos)
+
 func _input(e):
+	if state=="materials":
+		if e is InputEventKey and e.pressed and e.physical_keycode in [KEY_E,KEY_ESCAPE,KEY_TAB]:
+			material_box=null
+			close_catalog()
+		elif e is InputEventMouseButton and e.pressed and e.button_index==1: hud.storage_click(e.position,e.shift_pressed)
+		return
 	if e is InputEventMouseButton and e.button_index==1 and not e.pressed:
 		chewing=false
 		release_bow()
@@ -745,7 +793,11 @@ func _input(e):
 	if state=="build":
 		if k==KEY_PAGEUP: level+=1
 		if k==KEY_PAGEDOWN: level-=1
-		if k==KEY_R: turn=(turn+1)%4
+		if k==KEY_R:
+			if selection==BRANCH:
+				next_design()
+				camera_update()
+			else: turn=(turn+1)%4
 		return
 	match k:
 		KEY_R:
@@ -824,7 +876,7 @@ func camera_update():
 		var dims=Vector3.ONE
 		match selection:
 			0,25,8,10,18,19:
-				dims=Vector3(9,.24,9) if selection==25 else Vector3(6,0.24,6)
+				dims=Vector3(2*Hollow.R,.24,2*Hollow.R) if selection==25 else Vector3(6,0.24,6)
 				if selection in [8,18,19]: preview.position.y+=3
 			1,2,3:
 				dims=Vector3(span,3,0.21)
@@ -853,7 +905,7 @@ func camera_update():
 			23,24: dims=Vector3(0.68,3.2,0.68)
 			22: dims=Vector3(1.98,2.1,3.2)
 		if selection in [13,20,21,22,23,24,15,35,36,37]: preview.position.y=cursor.y+dims.y/2
-		indicator.rotation.y=rot*PI/2+(PI if selection==BRANCH else 0)
+		indicator.rotation.y=rot*PI/2+(PI if selection in [BRANCH,31] else 0)
 		indicator.position=preview.position+Vector3.UP*(dims.y/2+0.18)
 		preview.mesh.size=dims
 		preview.material_override.albedo_color=Color(0.3,1,0.7,0.58) if can_place() else Color(1,0.3,0.15,0.55)
@@ -893,6 +945,7 @@ func closest_action():
 			prompt = "Q   Revive"
 			return
 	for b in pieces:
+		if not b.node.visible: continue
 		var dist = p.distance_to(b.pos)
 		if b.kind in ["Ladder","Silk rope"] and minf(dist,p.distance_to(b.pos+Vector3.UP*6))<2.2:
 			action={"access":b}
@@ -918,6 +971,9 @@ func closest_action():
 		var h = b.home
 		var own = h.owner==0
 		match b.kind:
+			"Material chest":
+				if not own: continue
+				prompt="E   Open materials chest"
 			"Display":
 				prompt = "E   Deposit valuables" if own else ("E   Claim cabin" if h.owner==-1 else "Theft opens at nightfall" if not rules.night() else "E   Steal   ·   %d items"%h.stash.size())
 			"Door":
@@ -965,6 +1021,11 @@ func interact():
 		var b = action.b
 		var h = b.home
 		match b.kind:
+			"Material chest":
+				cancel_use()
+				open_catalog()
+				material_box=b
+				state="materials"
 			"Cannon": reload_launcher(b)
 			"Door":
 				if b.open or not b.locked or h.owner==0: door(b,not b.open)
@@ -1079,8 +1140,10 @@ func update_grid():
 	for b in pieces:
 		if b.pos.y>1.0 or not nav.is_in_boundsv(cell(b.pos)): continue
 		if b.kind=="Branch room":
-			for z in range(0,7):
-				for x in range(-2,3):
+			var size=b.node.get_meta("size")
+			for z in range(0,ceili(size.y)+1):
+				for x in range(-ceili(size.x),ceili(size.x)+1):
+					if b.node.get_meta("entry") and abs(x)<1: continue
 					var tile=cell(b.node.to_global(Vector3(x,0,z)))
 					if nav.is_in_boundsv(tile): nav.set_point_solid(tile)
 		if b.kind in ["Wall","Window","Door"] and b.home.get("hollow",false) and absf(flat_dist(b.pos,b.home.pos)-Hollow.R)<.1:
@@ -1094,7 +1157,7 @@ func update_grid():
 				if b.kind=="Door" and i==0: continue
 				var tile=cell(b.pos+b.node.basis.x*i)
 				if nav.is_in_boundsv(tile): nav.set_point_solid(tile)
-		if b.kind in ["Display","Alarm","Turret"]: nav.set_point_solid(cell(b.pos))
+		if b.kind in ["Display","Alarm","Turret","Material chest"]: nav.set_point_solid(cell(b.pos))
 	for oak in grove.elders: nav.fill_solid_region(Rect2i(cell(oak.position)-Vector2i(3,3),Vector2i(7,7)),true)
 	nav_dirty=false
 
@@ -1216,10 +1279,13 @@ func bot_move(a):
 		var v = a.path[0]
 		var dir = Vector3(v.x-p.x,0,v.y-p.z)
 		if dir.length()>0.38:
-			if a.body.is_on_wall() and a.body.is_on_floor(): a.body.velocity.y=JUMP
 			return dir.normalized()
 		a.path.pop_front()
 	return Vector3.ZERO
+
+func bot_jump(p):
+	# A three-unit excavation needs more height than the normal hop.
+	return 11.1 if world.shore_height(p)-p.y>2.45 else JUMP
 
 func movement(a,dt):
 	if a.has("doll"):
@@ -1247,6 +1313,7 @@ func movement(a,dt):
 				speed = 2.3 if sneak or drawing or recoil>0 or chewing else (SPRINT if key(KEY_SHIFT) else 5.0)
 		else:
 			dir=bot_move(a)
+			if body.is_on_floor() and body.is_on_wall() and dir.length_squared()>.01 and a.get("web",0)<=0: body.velocity.y=bot_jump(body.position)
 			speed=SPRINT if a.path.size()>9 else 5.0
 	a.web=maxf(0,a.get("web",0)-dt)
 	if a.web>0: speed=0
@@ -1321,7 +1388,7 @@ func input_dir():
 
 func respawn(a):
 	var h=rules.respawn_home(a)
-	a.body.position = h.pos+Vector3(0,0.3,6.5) if h!=null else Vector3(randf_range(-12,12),0.5,randf_range(-12,12))
+	a.body.position = h.pos+Vector3(0,0.3,8.75) if h!=null else Vector3(randf_range(-12,12),0.5,randf_range(-12,12))
 	if h!=null and world.earth.floor_at(a.body.position)>a.body.position.y+0.1:
 		a.body.position=h.pos+Vector3(0,0.18,1.65)
 	a.body.velocity=Vector3.ZERO
@@ -1348,15 +1415,15 @@ func defenses(dt):
 				h.alarm=true
 				if a==me: say("ALARM   /   Press E at the red sensor to disable",0.6)
 			if b.kind=="Cannon" and b.ammo<=0: continue
-			if b.kind in ["Cannon","Guard tower"] and v.length()<23 and elapsed>=b.get("reload",0):
-				var trace=PhysicsRayQueryParameters3D.create(b.pos+Vector3.UP*b.height,a.body.position+Vector3.UP,1,[b.node.get_rid()])
-				var seen=get_world_3d().direct_space_state.intersect_ray(trace).get("collider")
-				if seen==a.body or (a==me and driving!=null and seen==driving.node):
-					fire(b,a)
-					b.reload=elapsed+(2.1 if b.kind=="Cannon" else 1.12)
-			if b.kind=="Turret" and v.length()<15 and elapsed>=b.get("reload",0) and (h.alarm or v.length()<10):
-				fire(b,a)
-				b.reload=elapsed+0.92
+			if b.kind not in ["Cannon","Guard tower","Turret"] or elapsed<b.get("reload",0): continue
+			var reach=(15 if h.alarm else 10) if b.kind=="Turret" else 23
+			if v.length()>=reach: continue
+			var trace=PhysicsRayQueryParameters3D.create(b.pos+Vector3.UP*b.height,a.body.position+Vector3.UP,7,[b.node.get_rid()])
+			trace.hit_from_inside=true
+			var seen=get_world_3d().direct_space_state.intersect_ray(trace).get("collider")
+			if seen!=a.body and not (a==me and driving!=null and seen==driving.node): continue
+			fire(b,a)
+			b.reload=elapsed+{"Turret":.92,"Cannon":2.1,"Guard tower":1.12}[b.kind]
 
 func event(index):
 	grove.event(self,index)
@@ -1367,7 +1434,7 @@ func _physics_process(dt):
 		Critters.pose(mascot,menu_time,0)
 		mascot.rotation.y=PI+.22+.25*sin(menu_time)
 		mascot.get_node("Spine").position.y=.76+.016*sin(3*menu_time)
-	if state in ["menu","pause","end","catalog","pack"]: return
+	if state in ["menu","pause","end","catalog","pack","materials"]: return
 	if state!="play" and (drawing or chewing): cancel_use()
 	if chewing and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): chewing=false
 	if rules.left<=dt:
@@ -1386,15 +1453,18 @@ func _physics_process(dt):
 	grove.tick(self,dt)
 	world.animate_wildlife(elapsed)
 	var before = rules.left
+	var was_night=rules.night()
 	for a in rules.players:
 		if a.down>0 and a.down<=dt: respawn(a)
 	rules.tick(dt)
 	if chewing and slot==0 and me.cool<=0 and me.down<=0: chop(me)
-	if before>450 and rules.left<=450:
-		world.light(true)
-		supplies.dusk(self)
+	if rules.night()!=was_night:
+		world.light(rules.night())
+		supplies.dusk(self,rules.night())
+	if not was_night and rules.night():
 		say("Night raids open    /    H for headlights" if driving!=null else "Night raids open    /    2 then left-click for light")
 	stalker.tick(self,dt)
+	if was_night and not rules.night(): say("Sunrise   /   Stashes are safe until dusk")
 	if before>60 and rules.left<=60: say("Final minute! All properties revealed.",5)
 	if event_index<4 and elapsed>=150*(event_index+1):
 		event(events[event_index])
@@ -1427,7 +1497,7 @@ func fortify(a,h):
 		for b in pieces:
 			if b.home==h and b.kind==BUILD[i]: exists=true
 		if exists: continue
-		var offset=[Vector3(1.52,0,1.48),Vector3(-2,0,6.1),Vector3(0,0,2)][i-4]
+		var offset=[Vector3(1.52,0,1.48),Vector3(-2,0,8.7),Vector3(0,0,2)][i-4]
 		part(h,BUILD[i],h.pos+offset,0)
 		stock.count-=COST[i]
 		if stock.count==0: a.bag.erase(stock)
@@ -1646,6 +1716,7 @@ func catalog_items():
 func choose_piece(id):
 	if id not in catalog_items(): return
 	selection=id
+	if id==BRANCH: next_design()
 	finish_index=0
 	state="build"
 	turn=0
@@ -1679,6 +1750,9 @@ func remove_target():
 	target_piece()
 	var b=removable
 	if b==null: return
+	if b.kind=="Branch room" and pieces.any(func(piece): return piece.kind=="Branch room" and piece.anchor==b.node):
+		say("Remove the outermost room first")
+		return
 	if b.kind=="Branch room" and rules.players.any(func(a): return Hollow.branch_at(b.home,a.body.position)==b.node):
 		say("Wait until the branch room is empty to remove it")
 		return
@@ -1958,16 +2032,22 @@ func interior_at(p):
 			var branch=Hollow.branch_at(h,p)
 			if branch:
 				var local=branch.to_local(p)
-				if absf(local.x)<=2.1-margin and local.z>margin+.3 and local.z<5.4-margin and absf(local.y)<.23: return h
+				var size=branch.get_meta("size")
+				if branch.get_meta("entry") and absf(local.x)<.64+margin: return null
+				for child in h.branches:
+					if child==branch: continue
+					var near=child.to_local(p)
+					if absf(near.y)<.25 and near.z> -1.31 and near.z<.02 and absf(near.x)<1.12: return null
+				if absf(local.x)<=size.x-.12-margin and local.z>margin+.3 and local.z<size.y-.13-margin and absf(local.y)<.23: return h
 				return null
 			if flat_dist(p,h.pos)>Hollow.R-.32-margin or flat_dist(delta,Hollow.LADDER)<.52+margin: continue
 			if absf(delta.y-Hollow.LOFT)<.23:
-				if delta.z>-.58-margin or flat_dist(delta,Vector3.ZERO)>3.2-margin: continue
+				if (absf(delta.x)<2.85+margin and delta.z>-.54-margin and delta.z<3.62+margin) or flat_dist(delta,Vector3.ZERO)>5.43-margin: continue
 			elif absf(delta.y)>.23: continue
-			if delta.z< -2.8 or (delta.z>2 and absf(delta.x)<1.28): continue
+			elif delta.z< -4.68 or (delta.z>3.8 and absf(delta.x)<1.28): continue
 			for limb in h.branches:
 				var local=limb.to_local(p)
-				if local.z> -1.7 and absf(local.x)<1.25: return null
+				if absf(local.y)<.25 and -1.7<local.z and local.z<.01 and absf(local.x)<1.25: return null
 		elif absf(delta.y)>.23 or maxf(absf(delta.x),absf(delta.z))>2.23: continue
 		var sides={}
 		var covered=false
@@ -1978,46 +2058,83 @@ func interior_at(p):
 		if covered and sides.size()==4: return h
 	return null
 
+func next_design():
+	if design_bag.is_empty():
+		design_bag=range(Hollow.SIZES.size())
+		design_bag.shuffle()
+	design=design_bag.pop_back()
+
 func pick_branch_wall():
 	var p=me.body.position
 	cursor=p
+	port_id=-1
 	var dir=Vector3.FORWARD.rotated(Vector3.UP,yaw)
 	for h in rules.homes:
-		if h.owner!=0 or not h.get("hollow",false) or absf(h.pos.y-p.y)>1.25 or flat_dist(h.pos,p)>Hollow.R: continue
+		if h.owner!=0 or not h.get("hollow",false): continue
+		var upper=absf(p.y-h.pos.y-Hollow.LOFT)<1.16
+		if not upper and absf(p.y-h.pos.y)>1.18: continue
+		var limb=Hollow.branch_at(h,p)
+		if limb:
+			var size=limb.get_meta("size")
+			var local=limb.to_local(p)
+			var ray=limb.basis.inverse()*dir
+			var nearest=INF
+			for i in [0,1,3,2]:
+				var normal=Vector3.BACK.rotated(Vector3.UP,i*PI/2)
+				if ray.dot(normal)<.001: continue
+				var point=Hollow.port(size,i) if i!=2 else Vector3.ZERO
+				var distance=(point-local).dot(normal)/ray.dot(normal)
+				if distance<nearest:
+					nearest=distance
+					port_id=i
+			if port_id==2 or port_id<0: return
+			cursor=limb.to_global(Hollow.port(size,port_id))
+			for b in pieces:
+				if b.node==limb:
+					turn=(b.rotation+port_id)%4
+					branch_wall=b
+				if b.anchor==limb and b.get("port",-1)==port_id:
+					branch_wall=null
+					return
+			return
+		if flat_dist(h.pos,p)>Hollow.R: continue
 		var v=p-h.pos
 		v.y=0
 		var along=v.dot(dir)
 		var point=v+dir*(sqrt(maxf(0,along*along+Hollow.R*Hollow.R-v.length_squared()))-along)
 		turn=posmod(roundi(atan2(point.x,point.z)/(PI*.5)),4)
-		cursor=h.pos+Vector3.BACK.rotated(Vector3.UP,turn*PI/2)*Hollow.R
+		cursor=h.pos+Vector3.BACK.rotated(Vector3.UP,turn*PI/2)*Hollow.R+Vector3.UP*(Hollow.LOFT if upper else 0.0)
 		for b in pieces:
-			if is_same(b.home,h) and b.kind in ["Wall","Window"] and b.rotation==turn and b.node.visible:
-				branch_wall=b
-				return
+			if not is_same(b.home,h) or not b.node.visible or b.pos.distance_to(cursor)>.1: continue
+			if b.kind=="Branch room": branch_wall=null; return
+			if b.kind in ["Wall","Window","Door","Loft wall"]: branch_wall=b
 		return
 
 func branch_clear():
 	if branch_wall==null or branch_wall not in pieces or not branch_wall.node.visible: return false
 	var h=branch_wall.home
 	if h.owner!=0 or not Hollow.inside(h,me.body.position): return false
-	var basis=branch_wall.node.basis
-	var center=cursor+basis.z*2.75
+	var basis=Basis(Vector3.UP,turn*PI/2)
+	var size=Hollow.SIZES[design]
+	var center=cursor+basis.z*size.y*.5
 	if maxf(absf(center.x),absf(center.z))>237: return false
 	for other in rules.homes:
 		if is_same(other,h): continue
-		if flat_dist(center,other.pos)<(16 if other.owner>0 else 8.8): return false
+		if flat_dist(center,other.pos)<(17 if other.owner>0 else 11): return false
 	for b in pieces:
-		if is_same(h,b.home) and b.kind in ["Foundation","Roof","Door","Window","Wall","Display"]: continue
-		var d=branch_wall.node.to_local(b.pos)
-		if absf(d.y)<3.1 and d.z> -1.96 and d.z<6.2 and absf(d.x)<(1.49 if d.z<0 else 3.0): return false
-	for x in [-2,0,2]:
-		for z in [1,3,5]:
+		if b==branch_wall: continue
+		if is_same(h,b.home) and b.kind in ["Foundation","Roof","Door","Window","Wall","Loft wall","Display"]: continue
+		var d=basis.inverse()*(b.pos-cursor)
+		if absf(d.y)<2.91 and d.z> -1.44 and d.z<size.y+.3 and absf(d.x)<(1.32 if d.z<0 else size.x+.24): return false
+	for x in [-size.x,0,size.x]:
+		for z in [.4,size.y*.5,size.y]:
 			if world.earth.floor_at(cursor+basis*Vector3(x,0,z))>cursor.y+.12: return false
 	var query=PhysicsShapeQueryParameters3D.new()
 	query.shape=BoxShape3D.new()
-	query.shape.size=Vector3(4.89,3.85,5.47)
-	query.transform=Transform3D(basis,center+basis.z*.29+Vector3.UP*2.1)
+	query.shape.size=Vector3(2*size.x+.22,2.78,size.y-.22)
+	query.transform=Transform3D(basis,center+basis.z*.29+Vector3.UP*1.56)
 	query.collision_mask=5
+	query.exclude=[branch_wall.node.get_rid(),me.body.get_rid()]
 	return get_world_3d().direct_space_state.intersect_shape(query,1).is_empty()
 
 func can_place():
@@ -2025,7 +2142,7 @@ func can_place():
 	if flat_dist(cursor,me.body.position)>17 or maxf(absf(cursor.x),absf(cursor.z))>241: return false
 	for h in rules.homes:
 		if h.owner<=0: continue
-		var extents=Vector2(3,3) if selection in [0,25,8,10,18,19,21] else (Vector2(1.3,3) if selection>=9 else (Vector2(3,0.15) if selection in [1,2,3] else Vector2(0.5,0.5)))
+		var extents=Vector2.ONE*Hollow.R if selection==25 else Vector2(3,3) if selection in [0,8,10,18,19,21] else (Vector2(1.3,3) if selection>=9 else (Vector2(3,0.15) if selection in [1,2,3] else Vector2(0.5,0.5)))
 		var rot=edge_turn if edge!=null else (wall_turn if wall_turn>=0 and selection in [1,2,3] else turn)
 		if selection==9: extents.y=span/2
 		if selection==13: extents=Vector2(span/2,0.1)
@@ -2043,7 +2160,8 @@ func can_place():
 		for b in pieces:
 			if b.kind=="Branch room":
 				var q=b.node.to_local(cursor)
-				if home==null and absf(q.x)<2.58+radius and q.z>-.5 and q.z<5.8+radius: return false
+				var size=b.node.get_meta("size")
+				if home==null and absf(q.x)<size.x+.35+radius and q.z>-.5 and q.z<size.y+.22+radius: return false
 				continue
 			if b.kind in ["Foundation","Deck","Wall","Window"]+ROOFS: continue
 			var clearance=furniture_radius(BUILD.find(b.kind)) if BUILD.find(b.kind) in FURNISH else .8
@@ -2078,7 +2196,7 @@ func can_place():
 		for tree in grove.elders:
 			if flat_dist(cursor,tree.position)<9: return false
 		for other in rules.homes:
-			if flat_dist(cursor,other.pos)<(10 if selection==25 or other.get("hollow",false) else 7) and absf(cursor.y-other.pos.y)<2.9: return false
+			if flat_dist(cursor,other.pos)<(14 if selection==25 or other.get("hollow",false) else 7) and absf(cursor.y-other.pos.y)<2.9: return false
 		if world.shore_height(cursor)<World.WATER: return false
 		return absf(cursor.y-foundation_height(cursor))<0.25
 	var h=build_anchor(cursor)
@@ -2109,7 +2227,7 @@ func can_place():
 
 func place():
 	if not can_place():
-		if selection==BRANCH: say("Aim at a clear side or back wall from inside your hollow")
+		if selection==BRANCH: say("Aim at a clear wall or press R for another room size")
 		elif selection in FURNISH: say("Choose a clear spot for the planter" if selection in [15,32] else "Find clear space inside your hollow")
 		elif selection==9: say("Aim across open water or a dug moat, clear of cabin walls")
 		elif selection==21: say("Find a clear 6 m square outside rival territory")
@@ -2124,10 +2242,14 @@ func place():
 		cabin(cursor,0,selection==25)
 	elif selection==BRANCH:
 		var h=branch_wall.home
-		var room=part(h,"Branch room",cursor,branch_wall.rotation,h.style)
+		var room=part(h,"Branch room",cursor,turn,h.style)
 		room.anchor=branch_wall.node
-		branch_wall.node.hide()
-		branch_wall.node.collision_layer=0
+		room.port=port_id
+		if port_id>=0: Hollow.toggle_port(branch_wall.node,port_id,false)
+		elif branch_wall.kind!="Door":
+			branch_wall.node.hide()
+			branch_wall.node.collision_layer=0
+		next_design()
 		h.branches.append(room.node)
 		fx.play("hammer",cursor)
 		branch_wall=null
@@ -2467,10 +2589,10 @@ func make_guide():
 
 func foundation_height(p):
 	var top=-INF
-	var reach=5 if selection==25 else 3
+	var reach=7 if selection==25 else 3
 	for x in range(-reach,reach+1):
 		for z in range(-reach,reach+1):
-			if selection==25 and x*x+z*z>25: continue
+			if selection==25 and x*x+z*z>49: continue
 			var at_point=Vector3(p.x+x*0.999,p.y,p.z+z*0.999)
 			top=maxf(top,world.earth.floor_at(at_point))
 	return ceilf(top*20)/20.0

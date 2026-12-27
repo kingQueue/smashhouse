@@ -51,8 +51,13 @@ func _draw():
 		return
 	var a=g.me
 	var left=ceili(g.rules.left)
-	panel(532,20,216,53)
-	label("%s   %02d:%02d"%["DAY" if left>450 else "NIGHT",left/60,left%60],532,55,24,GOLD,216)
+	var seconds=g.rules.phase_left()
+	var next="FINISH" if left<=g.rules.PHASE else "DAWN" if g.rules.night() else "DUSK"
+	panel(487,12,306,77)
+	label("%s    /    MATCH  %02d:%02d"%["NIGHT" if g.rules.night() else "DAY",left/60,left%60],487,37,17,WHITE,306)
+	label("%s IN  %02d:%02d"%[next,seconds/60,seconds%60],487,65,22,GOLD,306)
+	draw_rect(Rect2(505,75,270,4),Color("68452e"))
+	draw_rect(Rect2(505,75,270*seconds/g.rules.PHASE,4),TEAL if g.rules.night() else GOLD)
 	var ranked=g.rules.players.duplicate()
 	ranked.sort_custom(func(x,y):return g.rules.score(x.id)>g.rules.score(y.id))
 	panel(24,20,225,54+ranked.size()*29)
@@ -93,6 +98,9 @@ func _draw():
 	label("N",1144,35,14)
 	var cash=0
 	for item in a.bag: cash+=item.value
+	if g.state=="materials":
+		storage()
+		return
 	if g.state=="pack":
 		pack()
 		return
@@ -128,9 +136,10 @@ func _draw():
 					var at=g.cam.unproject_position(point)
 					panel(at.x-34,at.y-15,68,30)
 					label("UP" if tip>0 else "DOWN",at.x-34,at.y+5,14,GOLD if tip>0 else TEAL,68)
-			label("%s   /   %s     %d %s     Floor %d     %s"%[g.TABS[g.tab],g.BUILD[g.selection],g.COST[g.selection],g.resource_for(g.selection),g.level,"Click to build" if valid else "Cannot place here"],254,532,16,TEAL if valid else GOLD,772)
+			label("%s   /   %s     %d %s     Floor %d     %s"%[g.TABS[g.tab],g.BUILD[g.selection],g.COST[g.selection],g.resource_for(g.selection),(1 if g.branch_wall and g.cursor.y-g.branch_wall.home.pos.y>2 else 0) if g.selection==g.BRANCH else g.level,"Click to build" if valid else "Cannot place here"],254,532,16,TEAL if valid else GOLD,772)
 			var rot=g.edge_turn if g.edge!=null else (g.wall_turn if g.wall_turn>=0 else g.turn)
-			if g.selection==g.BRANCH: label("Aim at a side or back wall from inside your hollow. Leave space outside.",254,552,14,WHITE,772)
+			if g.selection==31: rot+=2
+			if g.selection==g.BRANCH: label("Aim at a free wall.    R   Reroll     /     %s    /    %.1f x %.1f m"%[g.Hollow.DESIGNS[g.design],2*g.Hollow.SIZES[g.design].x,g.Hollow.SIZES[g.design].y],254,552,14,WHITE,772)
 			else: label("Facing %s    /    R   Rotate      PgUp / PgDn   Floor      RMB   Catalog      Esc   Exit"%["North","West","South","East"][rot%4],254,552,14,WHITE,772)
 	if g.state=="pick":
 		panel(441,181,398,355)
@@ -251,7 +260,7 @@ func catalog():
 
 	if g.tab==2: label("Planters also grow outdoors. Hearths and lamps stay inside.",398,348,17,GOLD)
 	if g.tab==6:
-		label("Aim at a side or back wall from inside your hollow.",398,493,17,GOLD)
+		label("Add rooms from any floor or an existing branch.",398,493,17,GOLD)
 		label("Gather cattails with E along lakes and rivers.",398,523,16,TEAL)
 	if g.tab==3: label("Load up to 3 pinecones at a launcher with E.",398,490,16,GOLD)
 	label("R   Rotate",191,538,15)
@@ -326,3 +335,40 @@ func pack():
 		label(name,p.x+60,p.y+31,12 if g.Grove.words(name).length()>13 else 14)
 		label(amount,p.x+60,p.y+54,13,TEAL)
 	label("Click to equip     •     Right-click to drop     •     Shift + right-click to drop one from a stack",146,626,18,GOLD)
+
+func storage_button(i,out):
+	return Rect2(758 if out else 592,154+43*i,146,34)
+
+func storage_click(p,one):
+	for i in game.MATERIAL_NAMES.size():
+		for out in [false,true]:
+			if storage_button(i,out).has_point(p):
+				game.transfer_material(i,out,one)
+				return
+
+func storage():
+	var g=game
+	draw_rect(Rect2(Vector2.ZERO,size),Color("0918109e"))
+	rounded(Rect2(290,52,700,607),Color("392319fa"),21)
+	label("Materials chest",321,103,32,GOLD)
+	label("E   Close",859,99,17,TEAL)
+	label("MATERIAL",330,143,14,WHITE)
+	label("PACK",496,143,14,WHITE)
+	label("CHEST",915,143,14,WHITE)
+	for i in g.MATERIAL_NAMES.size():
+		var key_name=g.MATERIAL_NAMES[i]
+		var stack=g.supply(g.me,key_name)
+		var count=stack.count if stack else 0
+		var stored=g.material_box.stock.get(key_name,0)
+		var y=178+43*i
+		thumb(6,6+i,Rect2(305,y-25,46,35))
+		label(key_name,355,y,16,WHITE)
+		label(str(count),490,y,18,GOLD,53)
+		label(str(stored),914,y,18,GOLD,53)
+		for out in [false,true]:
+			var rect=storage_button(i,out)
+			var active=stored>0 if out else count>0
+			rounded(rect,Color("39745c") if active else Color("553b2e"),7)
+			label("Withdraw" if out else "Store",rect.position.x,y,16,WHITE if active else Color("ac9480"),146)
+	label("Click to move a stack. Hold Shift to move one.",312,617,17,TEAL,655)
+	if g.me.bag.size()>=g.Rules.LIMIT: label("Pack full. Only matching stacks can be withdrawn.",312,643,15,GOLD,655)

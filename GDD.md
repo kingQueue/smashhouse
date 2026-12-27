@@ -2,7 +2,7 @@
 
 ## Match
 
-One local player competes with one to three AI rivals. Build a home, explore and steal in a continuous 15-minute round. Daylight lasts 7 minutes 30 seconds. Moonlight unlocks raids on other players' treasure. Only the value remaining in owned chests counts at the buzzer. Losing a chest spills its contents. A knockout spills the pack and lasts five seconds unless someone offers an early revive.
+One local player competes with one to three AI rivals. Build a home, explore and steal in a continuous 15-minute round. Five cycles alternate 90 seconds of daylight with 90 seconds of night. Moonlight unlocks raids on other players' treasure. Only the value remaining in owned chests counts at the buzzer. Losing a chest spills its contents. A knockout spills the pack and lasts five seconds unless someone offers an early revive.
 
 ## Cast
 
@@ -16,7 +16,7 @@ Collect honeycomb, wild berries, magical stones and lost trinkets. Sunken crowns
 
 ## Making a home
 
-Claim an empty hollow at its chest, convert a giant elder oak with teeth or build a new hollow from bark. A round trunk surrounds a central stash, curved shelves and a sleeping loft. The nine-unit trunk can grow an empty room on each side and one at the rear. Each extension protects occupants from the cryptid. Cattails harvested beside the river and lakes supply woven chairs and lamps. Both planter styles can be used outdoors. Other brick decorations stay inside. The workshop offers forest crossings, hollow homes, defenses, decorations and karts. Ladders and silk ropes connect a clear six-unit climb to a ledge. Place them beside an elder oak's southern branch. Each claimed home contributes to the same score. Rivals have a protected construction radius.
+Claim an empty hollow at its chest, convert a giant elder oak with teeth or build a new hollow from bark. A round trunk surrounds a central stash, curved shelves and a sleeping loft. The 13.5-unit trunk supports four extensions per level. Five randomly ordered branch designs connect through their end or side walls. A green owner-only materials chest keeps supplies separate from the scoring chest. Each extension protects occupants from the cryptid. Cattails harvested beside the river and lakes supply woven chairs and lamps. Both planter styles can be used outdoors. Other brick decorations stay inside. The workshop offers forest crossings, hollow homes, defenses, decorations and karts. Ladders and silk ropes connect a clear six-unit climb to a ledge. Place them beside an elder oak's southern branch. Each claimed home contributes to the same score. Rivals have a protected construction radius.
 
 ## Raiding
 
