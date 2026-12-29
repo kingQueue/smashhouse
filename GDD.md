@@ -4,6 +4,10 @@
 
 One local player competes with one to three AI rivals. Build a home, explore and steal in a continuous 15-minute round. Five cycles alternate 90 seconds of daylight with 90 seconds of night. Moonlight unlocks raids on other players' treasure. Only the value remaining in owned chests counts at the buzzer. Losing a chest spills its contents. A knockout spills the pack and lasts five seconds unless someone offers an early revive.
 
+Each dusk creates a choice between racing for a shared $1,000 Moon Acorn, raiding an unattended hollow and guarding your stash. A 15-second preview gives everyone time to plan. Dawn clears the marker and replenishes treasure around homes. Unclaimed acorns stay in play. Difficulty changes rival perception, sprinting, combat and lockpicking. Scoring stays the same.
+
+A chest gets eight seconds of protection after a theft. Knocked-out players return inside their hollow with three seconds of protection. Resting near a home chest after seven seconds without damage restores one health every three seconds.
+
 ## Cast
 
 Squirrel, chipmunk, rabbit, raccoon, fox, mouse and beaver share movement and collision settings. Shape, fur, ears, tails, clothing and accessories convey personality. Walk upright to carry gear, sprint on all fours and crouch to hide inside a bush. The third-person camera follows from the shoulder. Motion and nearby footsteps give away a rival's position in the dark.

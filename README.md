@@ -6,7 +6,15 @@ Play a 15-minute, third-person forest heist against one to three computer rivals
 
 Extract the entire folder. On Windows run Play.cmd with Godot 4.7 in your Downloads folder or godot.exe on PATH. Alternatively import project.godot in Godot 4.7 and press F5. The engine is separate.
 
-Click either side of each menu row to change the animal, coat, markings, headwear, outfit, pack or number of rivals. Left and right arrows cycle animals. Press Enter to start.
+Click either side of each menu row to change the animal, coat, markings, headwear, outfit, pack, number of rivals or difficulty. Left and right arrows cycle animals. Press Enter to start.
+
+Press D in the menu to cycle through Relaxed, Standard and Fierce. Try Relaxed for building or Fierce for more aggressive competition.
+
+## Race for the Moon Acorn
+
+Watch for a star 15 seconds before dusk. At nightfall a $1,000 Moon Acorn appears under a blue beam. Beat the rivals there and bring it back to your treasure chest to score. If someone drops it, grab it. At dawn, look for fresh treasure near the hollows. Gold dots on the map show nearby valuables.
+
+Stay close to your treasure chest after a fight to recover health. Each successful theft locks that chest for eight seconds. After a knockout you return inside your hollow with three seconds of protection.
 
 ## Your first trip
 
@@ -71,6 +79,7 @@ godot --headless --fixed-fps 60 --script tests/hollows.gd
 godot --headless --fixed-fps 60 --script tests/afterdark.gd
 godot --headless --fixed-fps 60 --script tests/rooms.gd
 godot --headless --fixed-fps 60 --script tests/canopy.gd
+godot --headless --fixed-fps 60 --script tests/balance.gd
 godot --headless --fixed-fps 60 --script tests/full.gd
 ```
 

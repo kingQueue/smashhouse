@@ -32,13 +32,13 @@ func _draw():
 		rounded(Rect2(60,50,440,610),Color("49281bf9"),19)
 		label("NUT & RUN",64,125,65,GOLD,432)
 		label("Build by day, raid by moonlight",60,164,20,WHITE,440)
-		for i in 7:
-			var y=192+i*52
-			var r=Rect2(76,y,409,46)
+		for i in 8:
+			var y=182+i*48
+			var r=Rect2(76,y,409,43)
 			var hover=r.has_point(get_local_mouse_position())
 			rounded(r,Color("97532c" if hover else "673b25"),10)
-			label(g.Critters.LABELS[i],93,y+30,17,WHITE)
-			var choice=str(g.bots)+" AI" if i==6 else g.Critters.OPTIONS[i][g.outfit[i]]
+			label("Difficulty" if i==7 else g.Critters.LABELS[i],93,y+30,17,WHITE)
+			var choice=g.DIFFICULTIES[g.difficulty] if i==7 else str(g.bots)+" AI" if i==6 else g.Critters.OPTIONS[i][g.outfit[i]]
 			label(choice,233,y+31,19,GOLD,188)
 			for side in [-1,1]:
 				var x=327+side*121
@@ -47,7 +47,7 @@ func _draw():
 		rounded(play,Color("ffcf63" if play.has_point(get_local_mouse_position()) else "f4ae49"),15)
 		label("Start heist    •    15 min",76,614,24,INK,409)
 		panel(665,620,520,53)
-		label("Stash the most treasure in your hollow to win.",665,654,19,WHITE,520)
+		label(["Slower rivals give you more time to build.","Bank treasure by day. Race for the moon acorn at night.","Fast rivals spot loot farther away and pick locks faster."][g.difficulty],665,654,16,WHITE,520)
 		return
 	var a=g.me
 	var left=ceili(g.rules.left)
@@ -83,15 +83,25 @@ func _draw():
 	var cave=center+(Vector2(g.cave.x,g.cave.z)-origin)*.54
 	if cave.distance_to(center)<80:
 		draw_colored_polygon(PackedVector2Array([cave+Vector2.UP*6,cave+Vector2.RIGHT*4,cave+Vector2.DOWN*6,cave+Vector2.LEFT*4]),Color("ae94fa"))
+	for d in g.drops:
+		if d.item.value<=0 or not g.rules.may_take(a,d.protected_owner): continue
+		var delta=Vector2(d.pos.x,d.pos.z)-origin
+		if delta.length()>g.RADAR or is_same(d.item,g.hunt.prize): continue
+		var pt=center+delta*.54
+		draw_circle(pt,3.9,INK)
+		draw_circle(pt,2.55,GOLD)
 	for h in g.rules.homes:
-		if h.owner==0 or (left<=60 and h.owner>=0):
+		if h.owner==0 or (h.owner>0 and (left<=60 or (g.rules.night() and h.pos.distance_to(a.body.position)<55))):
 			var point=center+((Vector2(h.pos.x,h.pos.z)-origin)*0.54).limit_length(77)
 			if h.owner==0:
-				if point.distance_to(center)<14: point=center+Vector2(0,-16)
+				if point.distance_to(center)<14: point=center+(point-center).normalized()*16 if point!=center else center+Vector2(0,-16)
 				draw_rect(Rect2(point+Vector2(-6,-2),Vector2(12,10)),GOLD)
 				draw_colored_polygon(PackedVector2Array([point+Vector2(-9,-2),point+Vector2(0,-10),point+Vector2(9,-2)]),WHITE)
 				draw_rect(Rect2(point+Vector2(-2,2),Vector2(4,6)),INK)
 			else: draw_rect(Rect2(point-Vector2.ONE*4,Vector2.ONE*8),Color("ef6858"))
+	if g.hunt.preview or is_instance_valid(g.hunt.marker):
+		var star=center+((Vector2(g.hunt.site.x,g.hunt.site.z)-origin)*.54).limit_length(77)
+		spark(star,11)
 	var pos=center
 	draw_circle(pos,4,WHITE)
 	draw_line(pos,pos+Vector2.UP.rotated(-g.yaw)*13,WHITE,2)
@@ -108,6 +118,7 @@ func _draw():
 		catalog()
 		return
 	hotbar(g,cash)
+	if g.state=="play" and a.down<=0: trail(g,cash)
 	if g.state in ["play","build"]:
 		var target=g.aim_pixel()
 		if g.drawing:
@@ -214,7 +225,8 @@ func hotbar(g,cash):
 			thumb(5,i,Rect2(x,640,45,35))
 		elif i-6<g.me.bag.size():
 			var item=g.me.bag[i-6]
-			if item.title in g.supplies.EXTRA: thumb(8,g.supplies.EXTRA.find(item.title),Rect2(x,636,45,34))
+			if item.title==g.hunt.NAME: spark(Vector2(x+22,653),13)
+			elif item.title in g.supplies.EXTRA: thumb(8,g.supplies.EXTRA.find(item.title),Rect2(x,636,45,34))
 			else: thumb(6,6+g.MATERIAL_NAMES.find(item.title) if not item.value else g.ITEMS.find(item.title),Rect2(x,636,45,34))
 			label(str(item.loaded)+"/2" if item.title=="Shotgun" else (str(item.count) if not item.value else "$"+str(item.value)),x,681,11,GOLD,45)
 		if i<9: label(i+1,x+6,639,10,TEAL)
@@ -331,7 +343,8 @@ func pack():
 			else:
 				row=6
 				col=g.ITEMS.find(name) if item.value else 6+g.MATERIAL_NAMES.find(name)
-		thumb(row,col,Rect2(p.x+2,p.y+14,61,46))
+		if name==g.hunt.NAME: spark(p+Vector2(32,38),18)
+		else: thumb(row,col,Rect2(p.x+2,p.y+14,61,46))
 		label(name,p.x+60,p.y+31,12 if g.Grove.words(name).length()>13 else 14)
 		label(amount,p.x+60,p.y+54,13,TEAL)
 	label("Click to equip     •     Right-click to drop     •     Shift + right-click to drop one from a stack",146,626,18,GOLD)
@@ -372,3 +385,54 @@ func storage():
 			label("Withdraw" if out else "Store",rect.position.x,y,16,WHITE if active else Color("ac9480"),146)
 	label("Click to move a stack. Hold Shift to move one.",312,617,17,TEAL,655)
 	if g.me.bag.size()>=g.Rules.LIMIT: label("Pack full. Only matching stacks can be withdrawn.",312,643,15,GOLD,655)
+
+const ICE=Color("7beaff")
+func spark(point,radius):
+	var points=PackedVector2Array()
+	for i in 8:
+		points.append(point+Vector2.UP.rotated(i*PI/4)*radius*(.39 if i%2 else 1.0))
+	draw_circle(point,radius,Color("122b3bcc"))
+	draw_colored_polygon(points,ICE)
+	draw_circle(point,radius*.23,WHITE)
+
+func trail(g,cash):
+	var a=g.me
+	var hunt=g.hunt
+	var p=a.body.position
+	var goal=null
+	var title=""
+	var detail=""
+	var tint=ICE
+	if cash>0:
+		for h in g.rules.homes:
+			if h.owner==0 and h.display and (goal==null or h.pos.distance_to(p)<goal.distance_to(p)): goal=h.pos
+		title="BANK  $%d"%cash
+		detail="E at the center chest" if goal!=null else "Claim a hollow to score"
+		tint=GOLD
+	elif hunt.preview or is_instance_valid(hunt.marker):
+		goal=hunt.site
+		title="MOON ACORN"
+		detail="Arrives at dusk" if hunt.preview else "$1,000 if banked"
+	elif g.rules.night() and hunt.last_claim:
+		title="MOON ACORN"
+		detail=hunt.last_claim
+	elif g.elapsed<24:
+		title="FIRST HAUL"
+		detail="Gold dots mark nearby loot"
+		tint=GOLD
+		for d in g.drops:
+			if d.item.value>0 and d.pos.y>=0 and (goal==null or d.pos.distance_to(p)<goal.distance_to(p)): goal=d.pos
+	else: return
+	panel(989,235,267,70)
+	label(title,1005,263,16,tint)
+	label(detail,1005,288,15,WHITE)
+	if goal!=null:
+		var delta=Vector2(goal.x-p.x,goal.z-p.z)
+		label("%d m"%roundi(delta.length()),1146,263,15,WHITE,65)
+		var arrow=Vector2(1226,267)
+		var dir=delta.normalized().rotated(g.yaw)
+		draw_circle(arrow,17,Color("241811"))
+		if delta.length()<2.6: draw_circle(arrow,6,tint)
+		else:
+			var side=dir.orthogonal()*8
+			draw_colored_polygon(PackedVector2Array([arrow+dir*12,arrow-dir*8+side,arrow-dir*4,arrow-dir*8-side]),tint)

@@ -104,6 +104,11 @@ var nav = AStarGrid2D.new()
 var nav_dirty = true
 var cave = Vector3(-38,0,5)
 var bots = 3
+const DIFFICULTIES=["Relaxed","Standard","Fierce"]
+var difficulty=1
+var hunt=preload("res://moonhunt.gd").new()
+const RAID_DELAY=8.0
+const RADAR=34.0
 var start_points = World.STARTS
 
 const Hollow=preload("res://hollow.gd")
@@ -116,6 +121,9 @@ var mascot
 var menu_time=0.0
 
 func dress(row,step):
+	if row==7:
+		difficulty=posmod(difficulty+step,3)
+		return
 	if row==6:
 		bots=1+posmod(bots-1+step,3)
 		return
@@ -257,7 +265,7 @@ func start(count):
 	stalker.setup(self)
 	state = "play"
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	say("Left-click uses gear. E interacts. Right-click drops cargo. B builds.",6)
+	say("Follow gold dots for treasure. Bring it home and press E at the chest.",6)
 	camera_update()
 
 func say(s,t=2.6):
@@ -281,6 +289,7 @@ func drop(p,item,owner=-1,protected_owner=-1):
 	world.add_child(obj)
 	obj.position=p
 	drops.append({"pos":p,"item":item,"node":obj,"owner":owner,"protected_owner":protected_owner,"until":elapsed+1.75})
+	if is_same(item,hunt.prize): hunt.mark(self,drops.back())
 
 func item_model(item):
 	if item.title in supplies.EXTRA: return supplies.model(world,item.title)
@@ -288,6 +297,7 @@ func item_model(item):
 	if item.value:
 		var base = Vector3(0,0.85,0)
 		match item.title:
+			"Moon acorn": hunt.model(world,obj)
 			"Golden duck":
 				world.box(obj,base,Vector3(0.74,0.42,0.48),"ffbf33")
 				world.box(obj,base+Vector3(0.24,0.33,0),Vector3.ONE*0.4,"ffe167")
@@ -341,7 +351,10 @@ func pickup(a,d):
 		return
 	drops.erase(d)
 	d.node.queue_free()
-	if a==me: say("Picked up "+d.item.title)
+	hunt.collect(a,d.item)
+	if a==me:
+		if d.item.value>0: say("%s   +$%d carried   /   Bank at home"%[d.item.title,d.item.value],1.65)
+		else: say("Picked up "+d.item.title,1.35)
 
 func near_home(p,r):
 	for h in rules.homes:
@@ -729,11 +742,12 @@ func _input(e):
 				use_tool()
 		elif state=="menu" and e.button_index==1:
 			if Rect2(76,573,409,65).has_point(e.position): start(bots)
-			elif Rect2(76,192,409,364).has_point(e.position): dress(int((e.position.y-192)/52),-1 if e.position.x<267 else 1)
+			elif Rect2(76,182,409,384).has_point(e.position): dress(int((e.position.y-182)/48),-1 if e.position.x<267 else 1)
 	if not e is InputEventKey or not e.pressed or e.echo: return
 	var k = e.physical_keycode
 	if state=="menu":
 		if k in [KEY_LEFT,KEY_RIGHT]: dress(0,1 if k==KEY_RIGHT else -1)
+		if k==KEY_D: dress(7,1)
 		if k in [KEY_1,KEY_2,KEY_3]: bots = k-KEY_0
 		if k in [KEY_ENTER,KEY_SPACE]: start(bots)
 		return
@@ -975,7 +989,12 @@ func closest_action():
 				if not own: continue
 				prompt="E   Open materials chest"
 			"Display":
-				prompt = "E   Deposit valuables" if own else ("E   Claim cabin" if h.owner==-1 else "Theft opens at nightfall" if not rules.night() else "E   Steal   ·   %d items"%h.stash.size())
+				if own: prompt="E   Bank treasure" if me.hp>=3 else "E   Bank   /   Stay nearby to heal"
+				elif h.owner==-1: prompt="E   Claim hollow"
+				elif not rules.night(): prompt="Theft opens at nightfall"
+				elif elapsed<h.get("protected_until",0): prompt="Chest locked   /   %d s"%ceili(h.protected_until-elapsed)
+				elif h.stash.is_empty(): prompt="Chest empty"
+				else: prompt="E   Steal $%d   /   %d items"%[h.stash.back().value,h.stash.size()]
 			"Door":
 				prompt = "E   Close door" if b.open else ("E   Open" if own or not b.locked else "E   Pick lock   /   Hammer to break")
 			"Alarm": prompt = "E   Reset alarm" if own else "E   Disable alarm"
@@ -994,6 +1013,29 @@ func closest_action():
 			_: continue
 		action = {"b":b}
 		best = dist
+
+func bank(a,h):
+	var before=rules.score(a.id)
+	if rules.deposit(a,h):
+		hunt.bank(a)
+		if a==me:
+			fx.play("reload",h.pos,-4)
+			say("Banked $%d   /   Total $%d"%[rules.score(0)-before,rules.score(0)])
+	elif a==me: say("Bring treasure to the chest")
+
+func raid(a,h):
+	if h.owner<0 or h.owner==a.id or not rules.night(): return false
+	if elapsed<h.get("protected_until",0.0):
+		if a==me: say("Chest locked for %d s"%ceili(h.protected_until-elapsed),.8)
+		return false
+	if not rules.take(a,h.stash):
+		if a==me: say("Empty chest or pack full")
+		return false
+	h.protected_until=elapsed+RAID_DELAY
+	var value=a.bag.back().value
+	if a==me: say("Stole $%d   /   Get it home!"%value)
+	elif h.owner==0: say("%s stole $%d from your hollow!"%[a.title,value])
+	return true
 
 func interact():
 	closest_action()
@@ -1041,9 +1083,9 @@ func interact():
 					if h.door!=null: h.door.locked=true
 					say("Cabin claimed")
 				elif h.owner==0:
-					say("Banked at home" if rules.deposit(me,h) else "Bring treasure to the chest")
+					bank(me,h)
 				elif not rules.night(): say("Stealing unlocks at nightfall")
-				else: say("Stolen! Take it home." if rules.take(me,h.stash) else "Empty chest or pack full")
+				else: raid(me,h)
 				refresh(h)
 			"Trapdoor": door(b,not b.open)
 			"Guard tower":
@@ -1070,6 +1112,7 @@ func interact():
 func hurt(a,dir,damage=1):
 	if a.down>0 or a.shield>0: return
 	a.hp -= damage
+	a.heal_at=elapsed+7.0
 	if DisplayServer.get_name()!="headless":
 		var voice=AudioStreamPlayer3D.new()
 		a.body.add_child(voice)
@@ -1120,13 +1163,17 @@ func hit_structure():
 		return true
 	return false
 
+func clear_hit(a,other):
+	var ray=PhysicsRayQueryParameters3D.create(a.body.position+Vector3.UP,other.body.position+Vector3.UP,7,[a.body.get_rid(),other.body.get_rid()])
+	return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+
 func punch():
 	var forward=Vector3.FORWARD.rotated(Vector3.UP,yaw)
 	me.cool=0.46
 	if key(KEY_SHIFT): me.push=forward*10
 	for a in rules.players:
 		var delta=a.body.position-me.body.position
-		if a!=me and delta.length()<2.6 and delta.normalized().dot(forward)>0.15:
+		if a!=me and delta.length()<2.6 and delta.normalized().dot(forward)>0.15 and clear_hit(me,a):
 			hurt(a,delta)
 			impact=1
 
@@ -1168,7 +1215,7 @@ func decide(a):
 	var cash = 0
 	for item in a.bag: cash+=item.value
 	for h in rules.homes:
-		if h.owner==a.id or h.pos.distance_to(p)<30 or rules.left<=60:
+		if h.owner==a.id or h.pos.distance_to(p)<[19,26,32][difficulty] or rules.left<=60:
 			if not h in a.known: a.known.append(h)
 	for h in a.known.duplicate():
 		if not h in rules.homes: a.known.erase(h); continue
@@ -1178,8 +1225,8 @@ func decide(a):
 			if cash==0 or h.display==null: continue
 			value = 2000-distance
 		elif h.owner==-1: value = 480-distance
-		elif rules.night() and rules.score(h.owner)>0 and h.display!=null:
-			value = 300+minf(350,rules.score(h.owner)*0.3)-distance*4
+		elif rules.night() and not h.stash.is_empty() and h.display!=null and elapsed>=h.get("protected_until",0):
+			value = [220,350,460][difficulty]+minf(360,rules.score(h.owner)*0.07)-distance*3
 			if h.door!=null and not h.door.open: value-=65
 			if h.alarm: value-=150
 			if h.pos.distance_to(p)<10 and h.disabled==false:
@@ -1193,9 +1240,11 @@ func decide(a):
 	for d in drops:
 		if not rules.may_take(a,d.protected_owner): continue
 		var dist = d.pos.distance_to(p)
-		if dist>43 or d.item.value<=0 or a.bag.size()>=20: continue
+		var marked=is_same(d.item,hunt.prize)
+		if d.item.value<=0 or a.bag.size()>=Rules.LIMIT: continue
+		if not marked and dist>[22,32,43][difficulty]: continue
 		if absf(d.pos.y-world.shore_height(d.pos))>3: continue
-		var value = d.item.value-dist*6
+		var value = (1220-dist*4 if marked else d.item.value-dist*6)
 		if value>best:
 			best=value
 			goal={"d":d,"pos":d.pos}
@@ -1242,20 +1291,18 @@ func bot_move(a):
 			if a!=other and other.down>0 and p.distance_to(other.body.position)<1.6:
 				if rules.take(a,other.bag): a.cool=0.8
 				break
-			if a!=other and other.down<=0 and p.distance_to(other.body.position)<1.85 and (other!=me or not sneak or p.distance_to(other.body.position)<1):
+			if a!=other and other.down<=0 and p.distance_to(other.body.position)<1.85 and clear_hit(a,other) and (other!=me or not sneak or p.distance_to(other.body.position)<1):
 				hurt(other,other.body.position-p)
-				a.cool=1.0
+				a.cool=[1.6,1.2,1.0][difficulty]
 				break
 	if a.escape!=Vector3.ZERO: return a.escape
 	var goal = a.goal
-	if goal.has("d") and goal.d in drops and p.distance_to(goal.pos)<1.9:
-		pickup(a,goal.d)
-		a.brain=0
+	if goal.has("d") and goal.d not in drops: a.brain=0
 	for base in rules.homes:
 		if base.door!=null and not base.door.open and p.distance_to(base.door.pos)<1.65:
 			var h = base
 			if h.owner!=a.id and h.door.locked:
-				if not a.has("picking"): a.picking=elapsed+2.2
+				if not a.has("picking"): a.picking=elapsed+[4.5,3.2,2.2][difficulty]
 				if elapsed<a.picking: return Vector3.ZERO
 				a.erase("picking")
 			door(h.door,true)
@@ -1267,11 +1314,11 @@ func bot_move(a):
 				h.owner=a.id
 				if h.door!=null: h.door.locked=true
 			elif h.owner==a.id:
-				rules.deposit(a,h)
+				bank(a,h)
 				if h.door!=null and h.door.open: door(h.door,false)
 				fortify(a,h)
 			else:
-				if rules.night() and rules.take(a,h.stash) and h.owner==0: say(a.title+" stole from your home!")
+				raid(a,h)
 				a.memory.append(h.pos)
 			refresh(h)
 			a.brain=0
@@ -1314,7 +1361,7 @@ func movement(a,dt):
 		else:
 			dir=bot_move(a)
 			if body.is_on_floor() and body.is_on_wall() and dir.length_squared()>.01 and a.get("web",0)<=0: body.velocity.y=bot_jump(body.position)
-			speed=SPRINT if a.path.size()>9 else 5.0
+			speed=SPRINT*[.68,.83,1.0][difficulty] if a.path.size()>9 else 5.0
 	a.web=maxf(0,a.get("web",0)-dt)
 	if a.web>0: speed=0
 	a.brain-=dt
@@ -1388,11 +1435,29 @@ func input_dir():
 
 func respawn(a):
 	var h=rules.respawn_home(a)
-	a.body.position = h.pos+Vector3(0,0.3,8.75) if h!=null else Vector3(randf_range(-12,12),0.5,randf_range(-12,12))
-	if h!=null and world.earth.floor_at(a.body.position)>a.body.position.y+0.1:
-		a.body.position=h.pos+Vector3(0,0.18,1.65)
+	a.body.position=Vector3(0,.5,0)
+	if h:
+		for i in 16:
+			var pos=h.pos+Vector3(0,.18,1.65+i/8).rotated(Vector3.UP,i*2.4)
+			if not a.body.test_move(Transform3D(Basis.IDENTITY,pos),Vector3.UP*.04,null,.01,true):
+				a.body.position=pos
+				break
+	a.shield=3.0
+	a.push=Vector3.ZERO
+	a.path.clear()
+	a.escape=Vector3.ZERO
+	if a==me: say("Back in play   /   3 seconds of protection")
 	a.body.velocity=Vector3.ZERO
 	a.brain=0
+
+func recover_at_home(a):
+	if a.down>0 or a.hp>=3 or elapsed<a.get("heal_at",0): return
+	for h in rules.homes:
+		if h.owner==a.id and h.display and a.body.position.distance_to(h.pos)<2.6:
+			a.hp+=1
+			a.heal_at=elapsed+3
+			if a==me: say("Resting at home   /   +1 HP",1.2)
+			return
 
 func defenses(dt):
 	for h in rules.homes+posts: h.timer-=dt
@@ -1461,10 +1526,16 @@ func _physics_process(dt):
 	if rules.night()!=was_night:
 		world.light(rules.night())
 		supplies.dusk(self,rules.night())
+	if not rules.night() and rules.phase_left()<=15 and not hunt.preview:
+		hunt.announce(self)
+		say("Moon acorn at dusk   /   Look for the blue star")
 	if not was_night and rules.night():
-		say("Night raids open    /    H for headlights" if driving!=null else "Night raids open    /    2 then left-click for light")
+		hunt.spawn(self)
+		say("Raids open   /   Race for the $1,000 moon acorn!")
 	stalker.tick(self,dt)
-	if was_night and not rules.night(): say("Sunrise   /   Stashes are safe until dusk")
+	if was_night and not rules.night():
+		hunt.dawn(self)
+		say("Sunrise   /   Fresh treasure in the forest")
 	if before>60 and rules.left<=60: say("Final minute! All properties revealed.",5)
 	if event_index<4 and elapsed>=150*(event_index+1):
 		event(events[event_index])
@@ -1479,6 +1550,7 @@ func _physics_process(dt):
 	defenses(dt)
 	for a in rules.players:
 		movement(a,dt)
+		recover_at_home(a)
 		collect_nearby(a)
 	camera_update()
 	closest_action()
